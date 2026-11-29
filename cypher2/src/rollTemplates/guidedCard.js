@@ -45,7 +45,9 @@ export const easesLine = ({
   // so the card can never describe a different number than the roll used.
   if (attack) parts.push(...attackEaseParts(attack))
   else if (skill) parts.push(`${skill.name} (${skill.rating}) ${signed(skillEase(skill.rating))}`)
-  const a = Math.min(Math.max(assets, 0), 2)
+  // Floored and uncapped, exactly as easedSteps bounds it, so the card prints the
+  // real asset count instead of describing a smaller ease than the roll used.
+  const a = Math.max(assets, 0)
   if (a > 0) parts.push(a === 1 ? 'asset +1' : `assets +${a}`)
   if (effortLevels > 0) parts.push(`Effort ${effortLevels}`)
   // ddd-hcn3, and HERE rather than with the Magnus terms below: those are gated on a rule

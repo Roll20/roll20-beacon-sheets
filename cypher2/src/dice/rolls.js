@@ -116,6 +116,10 @@ export const stressLevels = (points) =>
 // terms from the same inputs, so the card and the math cannot disagree.
 // stressHindrance is clamped at 0 — the caller clamps too, and a negative must
 // never turn a hindrance into a free ease.
+// assets has a floor and NO ceiling (owner ruling 2026-11-21). Items grant assets
+// past the book's two, so any constant here is a limit the next published item
+// breaks. A skill's OWN stored asset is still 0-2, bounded by the contract schema
+// rather than by this function.
 export const easedSteps = ({
   skillRating = null,
   weaponClass = null,
@@ -128,7 +132,7 @@ export const easedSteps = ({
   burnedStress = false
 }) =>
   skillEase(skillRating) + weaponClassEase(weaponClass) + modifierEase(modifier) +
-  Math.min(Math.max(assets, 0), 2) + Math.max(effortLevels, 0) -
+  Math.max(assets, 0) + Math.max(effortLevels, 0) -
   Math.max(stressHindrance, 0) - Math.max(situationalHindrance, 0) -
   (armorHindered ? 1 : 0) + (burnedStress ? 1 : 0)
 
