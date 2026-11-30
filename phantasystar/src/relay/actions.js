@@ -1,0 +1,201 @@
+import { createPinia, getActivePinia, setActivePinia } from 'pinia';
+import { reactive } from 'vue';
+import { useAppStore } from '@/stores/index.js';
+import { useSheetRolls } from '@/composables/useSheetRolls.js';
+import { PUBLIC } from '@/utility/rollVisibility.js';
+import postToChat from '@/utility/postToChat.js';
+import { PC, NPC, sheetTypeOf, npcModeOf, CREATURE } from '@/sheetTypes.js';
+import { parseActionName, findRow, slugify, FIXED_ACTION_NAMES } from '@/rules/actionNames.js';
+import { ADVANTAGE, DISADVANTAGE, NORMAL } from '@/rules/index.js';
+import { ABILITIES } from '@/rules/skills.js';
+import {
+  getAbilities,
+  getAgility,
+  getDefenseValue,
+  getPassivePerception,
+  getSaveBonus,
+  getSaves,
+  getSkills,
+} from './handlers/computed.js';
+
+const storeFor = (character) => {
+  const pinia = createPinia();
+  const store = useAppStore(pinia);
+  const { attributes, ...profile } = character ?? {};
+  store.hydrateStore(attributes ?? {}, profile);
+  return { pinia, store };
+};
+
+const optionsFor = (mode) =>
+  reactive({
+    advantage: mode === ADVANTAGE,
+    disadvantage: mode === DISADVANTAGE,
+    visibility: PUBLIC,
+    bane: null,
+  });
+
+const lastRollFor = () => reactive({ title: null, total: 0, dc: null, components: [], fateAdded: false });
+
+const MODE = { normal: NORMAL, advantage: ADVANTAGE, disadvantage: DISADVANTAGE };
+
+const notFound = (dispatch, character, command, why) =>
+  postToChat(
+    'chat',
+    {
+      characterName: character?.name || 'Unknown',
+      title: 'Nothing to roll',
+      subtitle: command,
+      textContent: [why],
+    },
+    { customDispatch: dispatch, characterId: character?.id },
+  );
+
+const isAttackHit = (result) => result && result.resultType !== 'crit-fail';
+
+const pcSkill = (store, slug) =>
+  store.sheet.skillRoster.find((s) => s.id === slug || slugify(s.name) === slug) ?? null;
+
+const runPc = async (rolls, store, parsed) => {
+  const sheet = store.sheet;
+  switch (parsed.kind) {
+    case 'check':
+      return rolls.rollAbilityCheck(parsed.ability);
+    case 'save':
+      return rolls.rollSave(parsed.ability);
+    case 'initiative':
+      return rolls.rollInitiative();
+    case 'deathSave':
+      return rolls.rollDeathSave();
+    case 'hitDie':
+      return rolls.spendHitDie();
+    case 'attack':
+    case 'damage': {
+      const row = findRow(sheet.attacks, parsed, (r) => sheet.resolveAttack(r).name);
+      if (!row) return 'There is no attack of that name on the sheet.';
+      if (parsed.kind === 'damage') return rolls.rollWeaponDamage(row);
+      const result = await rolls.rollAttack(row);
+      if (isAttackHit(result)) {
+        await rolls.rollWeaponDamage(row, { crit: result.resultType === 'crit-success' });
+      }
+      return result;
+    }
+    case 'technique': {
+      const technique = findRow(store.techniques.techniques, parsed);
+      if (!technique) return 'There is no technique of that name on the sheet.';
+      const plan = await rolls.castTechnique(technique);
+      return plan ?? 'Not enough TP to cast it.';
+    }
+    case 'name': {
+      const skill = pcSkill(store, parsed.slug);
+      if (skill) return rolls.rollSkill(skill.id);
+      return 'There is no skill or roll of that name on the sheet.';
+    }
+    default:
+      return 'That roll is not on this sheet.';
+  }
+};
+
+const runCreature = async (rolls, store, parsed) => {
+  const npc = store.npc;
+  switch (parsed.kind) {
+    case 'check':
+      return rolls.rollNpcAbility(parsed.ability);
+    case 'save':
+      return rolls.rollNpcSave(parsed.ability);
+    case 'initiative':
+      return rolls.rollNpcInitiative();
+    case 'attack':
+    case 'damage': {
+      const attacks = (npc.actions ?? []).filter((entry) => entry.isAttack);
+      const entry = findRow(attacks, parsed);
+      if (!entry) return 'There is no attack of that name in the stat block.';
+      if (parsed.kind === 'damage') return rolls.rollNpcDamage(entry);
+      const result = await rolls.rollNpcAttack(entry);
+      if (isAttackHit(result)) {
+        await rolls.rollNpcDamage(entry, { crit: result.resultType === 'crit-success' });
+      }
+      return result;
+    }
+    case 'name': {
+      const skill = findRow(npc.skills, parsed);
+      if (skill) return rolls.rollNpcSkill(skill);
+      return 'That skill is not in the stat block.';
+    }
+    default:
+      return 'That roll is not in this stat block.';
+  }
+};
+
+export const performRoll = async ({ dispatch, character }, command) => {
+  const parsed = parseActionName(command);
+  if (!parsed) return;
+
+  const type = sheetTypeOf(character);
+  const runner =
+    type === PC ? runPc : type === NPC && npcModeOf(character) === CREATURE ? runCreature : null;
+  if (!runner) {
+    await notFound(dispatch, character, command, 'Rolls by name work on characters and creatures.');
+    return;
+  }
+
+  const previous = getActivePinia();
+  const { pinia, store } = storeFor(character);
+  try {
+    setActivePinia(pinia);
+    const before = JSON.stringify(store.dehydrateStore().attributes);
+    const rolls = useSheetRolls({
+      store,
+      dispatch,
+      characterId: character.id,
+      options: optionsFor(MODE[parsed.mode]),
+      lastRoll: lastRollFor(),
+    });
+
+    const outcome = await runner(rolls, store, parsed);
+    if (typeof outcome === 'string') await notFound(dispatch, character, command, outcome);
+
+    const after = store.dehydrateStore().attributes;
+    if (JSON.stringify(after) !== before) {
+      await dispatch.update({
+        character: { id: character.id, attributes: { ...after, updateId: 'SHEETACTION' } },
+      });
+    }
+  } finally {
+    if (previous) setActivePinia(previous);
+  }
+};
+
+export const sheetActions = Object.fromEntries(
+  FIXED_ACTION_NAMES.map(([name, description]) => [
+    name,
+    { description, method: (props) => performRoll(props, name) },
+  ]),
+);
+
+export const handleFallbackActions = ({ command, dispatch, character }) =>
+  performRoll({ dispatch, character }, command);
+
+const skillBonus = (character, slug) => {
+  const skills = getSkills({ character }) ?? {};
+  if (typeof skills[slug] === 'number') return skills[slug];
+  const rows = Object.values(skills).filter((row) => row && typeof row === 'object');
+  return findRow(rows, { slug })?.bonus ?? null;
+};
+
+export const fallbackAttribute = ({ attribute, character }) => {
+  const name = slugify(attribute);
+  const ability = (word) => ABILITIES.find((a) => a.id === word || a.abbr.toLowerCase() === word)?.id;
+  let m;
+  if ((m = name.match(/^([a-z]+)_save_bonus$/)) && ability(m[1])) {
+    return getSaves({ character })?.[ability(m[1])] ?? null;
+  }
+  if ((m = name.match(/^([a-z]+)_mod$/)) && ability(m[1])) {
+    return getAbilities({ character })?.[ability(m[1])] ?? null;
+  }
+  if (name === 'initiative_bonus') return getAgility({ character });
+  if (name === 'passive_wisdom' || name === 'passive_perception') return getPassivePerception({ character });
+  if (name === 'ac' || name === 'defense') return getDefenseValue({ character });
+  if (name === 'pb' || name === 'save_bonus') return getSaveBonus({ character });
+  if ((m = name.match(/^(.+)_bonus$/))) return skillBonus(character, m[1]);
+  return null;
+};
