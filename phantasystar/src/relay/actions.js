@@ -6,7 +6,7 @@ import { PUBLIC } from '@/utility/rollVisibility.js';
 import postToChat from '@/utility/postToChat.js';
 import { PC, NPC, sheetTypeOf, npcModeOf, CREATURE } from '@/sheetTypes.js';
 import { parseActionName, findRow, slugify, FIXED_ACTION_NAMES } from '@/rules/actionNames.js';
-import { cardsForTemplate } from '@/rules/legacyTemplates.js';
+import { cardsForTemplate, combineAttack } from '@/rules/legacyTemplates.js';
 import { createRollTemplate } from '@/rollTemplates/index.js';
 import rollDice from '@/utility/getRollResult.js';
 import { ADVANTAGE, DISADVANTAGE, NORMAL } from '@/rules/index.js';
@@ -55,6 +55,16 @@ const notFound = (dispatch, character, command, why) =>
 
 const isAttackHit = (result) => result && result.resultType !== 'crit-fail';
 
+const attackThenDamage = async (rolls, attack, damage) => {
+  rolls.hold();
+  const result = await attack();
+  if (isAttackHit(result)) await damage(result.resultType === 'crit-success');
+  const [attackCard, damageCard] = rolls.held.splice(0);
+  const card = combineAttack(attackCard, damageCard?.type === 'roll' ? damageCard : null);
+  if (card) await rolls.post(card.type, card.parameters);
+  return result;
+};
+
 const pcSkill = (store, slug) =>
   store.sheet.skillRoster.find((s) => s.id === slug || slugify(s.name) === slug) ?? null;
 
@@ -76,11 +86,7 @@ const runPc = async (rolls, store, parsed) => {
       const row = findRow(sheet.attacks, parsed, (r) => sheet.resolveAttack(r).name);
       if (!row) return 'There is no attack of that name on the sheet.';
       if (parsed.kind === 'damage') return rolls.rollWeaponDamage(row);
-      const result = await rolls.rollAttack(row);
-      if (isAttackHit(result)) {
-        await rolls.rollWeaponDamage(row, { crit: result.resultType === 'crit-success' });
-      }
-      return result;
+      return attackThenDamage(rolls, () => rolls.rollAttack(row), (crit) => rolls.rollWeaponDamage(row, { crit }));
     }
     case 'technique': {
       const technique = findRow(store.techniques.techniques, parsed);
@@ -113,11 +119,7 @@ const runCreature = async (rolls, store, parsed) => {
       const entry = findRow(attacks, parsed);
       if (!entry) return 'There is no attack of that name in the stat block.';
       if (parsed.kind === 'damage') return rolls.rollNpcDamage(entry);
-      const result = await rolls.rollNpcAttack(entry);
-      if (isAttackHit(result)) {
-        await rolls.rollNpcDamage(entry, { crit: result.resultType === 'crit-success' });
-      }
-      return result;
+      return attackThenDamage(rolls, () => rolls.rollNpcAttack(entry), (crit) => rolls.rollNpcDamage(entry, { crit }));
     }
     case 'name': {
       const skill = findRow(npc.skills, parsed);
@@ -175,13 +177,23 @@ export const performRoll = async ({ dispatch, character }, command) => {
   try {
     setActivePinia(pinia);
     const before = JSON.stringify(store.dehydrateStore().attributes);
-    const rolls = useSheetRolls({
+    const held = [];
+    const context = {
       store,
       dispatch,
       characterId: character.id,
       options: optionsFor(MODE[parsed.mode]),
       lastRoll: lastRollFor(),
-    });
+    };
+    const rolls = {
+      ...useSheetRolls(context),
+      held,
+      hold: () => (context.held = held),
+      post: (type, parameters) => {
+        delete context.held;
+        return postToChat(type, parameters, { customDispatch: dispatch, characterId: character.id });
+      },
+    };
 
     const outcome = await runner(rolls, store, parsed);
     if (typeof outcome === 'string') await notFound(dispatch, character, command, outcome);

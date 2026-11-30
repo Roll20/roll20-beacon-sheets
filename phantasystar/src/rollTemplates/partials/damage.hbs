@@ -1,0 +1,15 @@
+{{#if damage}}
+<div class="pstr-card__damage{{#if damage.crit}} is-crit{{/if}}">
+  <div class="pstr-card__roll-label">{{#if damage.label}}{{damage.label}}{{else}}Damage{{/if}}</div>
+  <div class="pstr-card__damage-total">{{damage.total}}</div>
+  {{#if damage.subtitle}}<div class="pstr-card__damage-type">{{damage.subtitle}}</div>{{/if}}
+</div>
+<div class="pstr-card__breakdown">
+  {{#each damage.components}}
+    <span class="pstr-chip">
+      {{#if this.label}}<span class="pstr-chip__label">{{this.label}}</span>{{/if}}
+      <span class="pstr-chip__value">{{this.display}}</span>
+    </span>
+  {{/each}}
+</div>
+{{/if}}

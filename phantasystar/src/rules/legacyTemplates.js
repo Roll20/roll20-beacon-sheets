@@ -1,3 +1,5 @@
+import { rankLabel, tpCost, isAdvancedCast } from './techniques.js';
+
 const META = new Set(['plainText', 'messageId', 'inlinerolls']);
 
 const text = (prop) => {
@@ -141,6 +143,31 @@ const textCard = (props, { title, subtitle, npc = false, rows }) => ({
 
 const rollName = (props, fallback) => text(props.rname) || text(props.rnamec) || fallback;
 
+export const combineAttack = (attack, damage) => {
+  if (!attack) return damage ?? null;
+  if (!damage) return attack;
+  const d = damage.parameters;
+  const a = attack.parameters;
+  const crit = /critical/i.test(d.subtitle ?? '');
+  return {
+    ...attack,
+    parameters: {
+      ...a,
+      rollLabel: a.rollLabel ?? 'Attack',
+      damage: {
+        label: crit ? 'Critical Damage' : 'Damage',
+        subtitle: crit ? undefined : d.subtitle,
+        crit,
+        total: d.total,
+        components: d.components,
+      },
+      keyValues: { ...(a.keyValues ?? {}), ...(d.keyValues ?? {}) },
+      textContent: a.textContent ?? d.textContent,
+      footnote: [a.footnote, d.footnote].filter(Boolean).join(' ') || undefined,
+    },
+  };
+};
+
 const attackAndDamage = (props, { npc }) => {
   const name = rollName(props, 'Attack');
   const cards = [];
@@ -157,7 +184,7 @@ const attackAndDamage = (props, { npc }) => {
     const card = damageCard(props, { title: `${name} Damage`, npc, crit });
     if (card) {
       if (!cards.length) card.parameters.textContent = description(props);
-      cards.push(card);
+      return [combineAttack(cards[0], card)];
     }
   }
   return cards;
@@ -180,6 +207,11 @@ const BUILDERS = {
   traits: (p) => [textCard(p, { title: text(p.name) || 'Trait', subtitle: text(p.source) || undefined })],
   spell: (p) => [spellCard(p)],
   spelloutput: (p) => [spellCard(p)],
+  technique: (p) => techniqueCards(p),
+  tech: (p) => techniqueCards(p),
+  shipattack: (p) => shipAttackCards(p),
+  shipdmg: (p) => [shipDamageCard(p, { title: `${rollName(p, 'Ship Weapon')} Damage`, crit: flag(p, 'crit') })],
+  maneuver: (p) => [maneuverCard(p)],
 };
 
 function spellCard(p) {
@@ -199,6 +231,127 @@ function spellCard(p) {
       'At Higher Ranks': text(p.athigherlevels) || undefined,
     },
   });
+}
+
+const rankFrom = (value) => {
+  const t = String(value ?? '').trim().toLowerCase();
+  if (!t) return null;
+  if (t === 'prime') return 0;
+  const n = Number(t.replace(/^rank\s*/, ''));
+  return Number.isInteger(n) && n >= 0 ? n : null;
+};
+
+const paragraphs = (value) => {
+  const body = String(value ?? '').trim();
+  return body ? body.split(/\n\s*\n|\r?\n/).filter((p) => p.trim()) : undefined;
+};
+
+function techniqueCards(p) {
+  const name = text(p.name) || text(p.rname) || 'Technique';
+  const rank = rankFrom(text(p.rank) || text(p.level));
+  const statedTp = text(p.tp);
+  const cost = statedTp !== '' ? statedTp : rank != null ? (tpCost(rank) ?? '') : '';
+  const attack = keptRoll(p);
+  const heal = attack ? null : rollOf(p.heal);
+  const castRoll = attack
+    ? {
+        rollLabel: attack.mode ? `Tech Attack (${attack.mode})` : 'Tech Attack',
+        total: attack.kept.total,
+        resultType: verdict(attack.kept),
+        components: d20Components(attack),
+      }
+    : heal
+      ? {
+          rollLabel: 'Healing',
+          total: heal.total,
+          components: [{ label: heal.formula || 'healing', display: String(heal.total), value: heal.total }],
+        }
+      : {};
+  const cards = [
+    {
+      type: 'technique',
+      parameters: {
+        characterName: text(p.charname) || undefined,
+        title: name,
+        subtitle: rank != null ? rankLabel(rank) : text(p.rank) || undefined,
+        rank: rank ?? undefined,
+        rankLabel: rank != null ? rankLabel(rank) : undefined,
+        tpCost: cost === '' ? '-' : cost,
+        boosted: flag(p, 'boosted'),
+        advanced: flag(p, 'advanced') || (rank != null && isAdvancedCast(rank)),
+        concentration: flag(p, 'concentration'),
+        tpRemaining: text(p.tpleft) || undefined,
+        ...castRoll,
+        keyValues: {
+          'Casting Time': text(p.castingtime) || undefined,
+          Range: text(p.range) || undefined,
+          Duration: text(p.duration) || undefined,
+          Components: text(p.components) || undefined,
+          ...saveRows(p),
+        },
+        textContent: description(p),
+        boost: paragraphs(text(p.boost)),
+      },
+    },
+  ];
+  const damage = damageCard(p, { title: `${name} Damage`, crit: castRoll.resultType === 'crit-success' });
+  if (damage) {
+    const crit = /critical/i.test(damage.parameters.subtitle ?? '');
+    cards[0].parameters.damage = {
+      label: crit ? 'Critical Damage' : 'Damage',
+      subtitle: crit ? undefined : damage.parameters.subtitle,
+      crit,
+      total: damage.parameters.total,
+      components: damage.parameters.components,
+    };
+  }
+  return cards;
+}
+
+const systemShockNote = (p) => {
+  const dc = text(p.maneuverdc) || text(p.savedc);
+  return `Critical hit: the target's technician makes a System Shock save (Intelligence${dc ? `, DC ${dc}` : ''}); on a failure the ship loses 1 SI.`;
+};
+
+function shipDamageCard(p, { title, crit }) {
+  const card = damageCard(p, { title, crit });
+  if (!card) return null;
+  if (crit) card.parameters.footnote = systemShockNote(p);
+  if (!card.parameters.textContent) card.parameters.textContent = description(p);
+  return card;
+}
+
+function shipAttackCards(p) {
+  const weapon = rollName(p, 'Ship Weapon');
+  const range = text(p.range);
+  const cards = [];
+  let crit = false;
+  if (p.r1 && (flag(p, 'attack') || !flag(p, 'damage'))) {
+    const card = d20Card({ ...p, range: undefined }, { title: weapon, isAttack: true });
+    if (card) {
+      crit = card.parameters.resultType === 'crit-success';
+      card.parameters.subtitle = [card.parameters.subtitle, text(p.gunner)].filter(Boolean).join(' · ') || undefined;
+      card.parameters.keyValues = { Range: range ? (/[a-z]/i.test(range) ? range : `${range} units`) : undefined };
+      card.parameters.textContent = undefined;
+      cards.push(card);
+    }
+  }
+  if (flag(p, 'damage') || p.dmg1) {
+    const card = shipDamageCard(p, { title: `${weapon} Damage`, crit: crit || flag(p, 'crit') });
+    if (card) return [combineAttack(cards[0], card)];
+  }
+  return cards;
+}
+
+function maneuverCard(p) {
+  const card = d20Card(p, { title: rollName(p, 'Piloting Check') });
+  if (!card) return null;
+  card.parameters.subtitle = [card.parameters.subtitle, text(p.pilot)].filter(Boolean).join(' · ') || undefined;
+  const dc = Number(text(p.dc));
+  if (text(p.dc) !== '' && Number.isFinite(dc)) card.parameters.dc = dc;
+  card.parameters.keyValues = { 'Maneuver Save DC': text(p.maneuverdc) || undefined };
+  card.parameters.textContent = description(p);
+  return card;
 }
 
 const genericCard = (templateName, props) => ({

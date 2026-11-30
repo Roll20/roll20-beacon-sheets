@@ -40,12 +40,17 @@ export const useSheetRolls = (context = null) => {
   const options = context?.options ?? sharedOptions
   const lastRoll = context?.lastRoll ?? sharedLastRoll
   const getRollResult = (requests) => rollDice(requests, context?.dispatch)
-  const send = (type, parameters) =>
-    postToChat(type, parameters, {
+  const send = (type, parameters) => {
+    if (Array.isArray(context?.held)) {
+      context.held.push({ type, parameters })
+      return Promise.resolve('')
+    }
+    return postToChat(type, parameters, {
       visibility: options.visibility,
       customDispatch: context?.dispatch,
       characterId: context?.characterId,
     })
+  }
   const sheet = store.sheet
   const techniques = store.techniques
   const ship = store.starship
