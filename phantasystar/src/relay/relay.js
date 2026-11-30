@@ -11,7 +11,12 @@ import {
   onDropOver
 } from './handlers/handlers'
 import sheetComputed from './handlers/computed'
-import { sheetActions, handleFallbackActions, fallbackAttribute } from './actions.js'
+import {
+  sheetActions,
+  handleFallbackActions,
+  fallbackAttribute,
+  handleFallbackRollTemplates,
+} from './actions.js'
 import devRelay from './devRelay'
 import { reactive, ref, watch, nextTick, shallowRef } from 'vue'
 import { v4 as uuidv4 } from '@/utility/uuid.js'
@@ -29,6 +34,7 @@ const relayConfig = {
   actions: sheetActions,
   handleFallbackActions,
   handleFallbackAttributes: fallbackAttribute,
+  handleFallbackRollTemplates,
   computed: sheetComputed
 }
 

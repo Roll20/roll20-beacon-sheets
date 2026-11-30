@@ -16,6 +16,9 @@ const MODES = [
 ];
 
 export const parseActionName = (command) => {
+  const dice = parseLooseDice(command);
+  if (dice) return dice;
+
   let name = slugify(command);
   if (!name) return null;
 
@@ -49,6 +52,14 @@ export const parseActionName = (command) => {
   if (check && abilityFrom(check[1])) return { kind: 'check', ability: abilityFrom(check[1]), mode };
 
   return { kind: 'name', slug: name.replace(/_check$/, ''), mode };
+};
+
+const parseLooseDice = (command) => {
+  const raw = String(command ?? '').trim().toLowerCase().replace(/\s+/g, '_');
+  const m = raw.match(/^roll_(\d*d\d+(?:[+-]\d*d?\d+)*)(?:_([a-z][a-z_]*?))?(?:_(adv|advantage|dis|disadvantage))?$/);
+  if (!m) return null;
+  const formula = m[1].replace(/^d/, '1d');
+  return { kind: 'dice', formula, damageType: (m[2] ?? '').replace(/_/g, ' '), mode: 'normal' };
 };
 
 export const findRow = (list, { index, slug }, nameOf = (row) => row?.name) => {

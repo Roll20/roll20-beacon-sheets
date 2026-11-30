@@ -6,6 +6,9 @@ import { PUBLIC } from '@/utility/rollVisibility.js';
 import postToChat from '@/utility/postToChat.js';
 import { PC, NPC, sheetTypeOf, npcModeOf, CREATURE } from '@/sheetTypes.js';
 import { parseActionName, findRow, slugify, FIXED_ACTION_NAMES } from '@/rules/actionNames.js';
+import { cardsForTemplate } from '@/rules/legacyTemplates.js';
+import { createRollTemplate } from '@/rollTemplates/index.js';
+import rollDice from '@/utility/getRollResult.js';
 import { ADVANTAGE, DISADVANTAGE, NORMAL } from '@/rules/index.js';
 import { ABILITIES } from '@/rules/skills.js';
 import {
@@ -126,9 +129,38 @@ const runCreature = async (rolls, store, parsed) => {
   }
 };
 
+const capitalize = (word) => (word ? word[0].toUpperCase() + word.slice(1) : '');
+
+const rollLooseDice = async ({ dispatch, character }, { formula, damageType }) => {
+  let total;
+  try {
+    const results = await rollDice([{ key: 'dice', formula }], dispatch);
+    total = results.dice?.total ?? 0;
+  } catch (error) {
+    await notFound(dispatch, character, formula, String(error?.message ?? error));
+    return;
+  }
+  const type = capitalize(damageType);
+  await postToChat(
+    'roll',
+    {
+      characterName: character?.name || undefined,
+      title: type ? `${type} Damage` : 'Roll',
+      total,
+      components: [{ label: [formula, type].filter(Boolean).join(' '), display: String(total), value: total }],
+    },
+    { customDispatch: dispatch, characterId: character?.id },
+  );
+};
+
 export const performRoll = async ({ dispatch, character }, command) => {
   const parsed = parseActionName(command);
   if (!parsed) return;
+
+  if (parsed.kind === 'dice') {
+    await rollLooseDice({ dispatch, character }, parsed);
+    return;
+  }
 
   const type = sheetTypeOf(character);
   const runner =
@@ -198,4 +230,17 @@ export const fallbackAttribute = ({ attribute, character }) => {
   if (name === 'pb' || name === 'save_bonus') return getSaveBonus({ character });
   if ((m = name.match(/^(.+)_bonus$/))) return skillBonus(character, m[1]);
   return null;
+};
+
+
+const isWhispered = (options) => {
+  const kind = String(options?.type ?? '').toLowerCase();
+  return kind === 'whisper' || kind.startsWith('gmroll');
+};
+
+export const handleFallbackRollTemplates = async ({ templateName, properties, playerid, dispatch, options }) => {
+  if (isWhispered(options)) return;
+  for (const { type, parameters } of cardsForTemplate(templateName, properties)) {
+    await dispatch.post({ playerid, content: createRollTemplate({ type, parameters }) });
+  }
 };
