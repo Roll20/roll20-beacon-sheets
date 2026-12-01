@@ -1,6 +1,6 @@
 import { reactive, computed } from 'vue'
 import { useAppStore } from '@/stores/index.js'
-import getRollResult from '@/utility/getRollResult.js'
+import rollDice from '@/utility/getRollResult.js'
 import postToChat from '@/utility/postToChat.js'
 import { PUBLIC, VISIBILITIES, getVisibility } from '@/utility/rollVisibility.js'
 import { dispatchRef, initValues } from '@/relay/relay.js'
@@ -17,17 +17,14 @@ import {
   featurePicks, featureSaveDC, featureReached,
 } from '@/rules/index.js'
 
-const options = reactive({
+const sharedOptions = reactive({
   advantage: false,
   disadvantage: false,
   visibility: PUBLIC,
   bane: null,
 })
 
-const send = (type, parameters) =>
-  postToChat(type, parameters, { visibility: options.visibility })
-
-const lastRoll = reactive({
+const sharedLastRoll = reactive({
   title: null,
   total: 0,
   dc: null,
@@ -37,8 +34,23 @@ const lastRoll = reactive({
 
 const abilityName = (id) => ABILITIES.find((a) => a.id === id)?.name ?? id
 
-export const useSheetRolls = () => {
-  const store = useAppStore()
+export const useSheetRolls = (context = null) => {
+  const store = context?.store ?? useAppStore()
+  const trackerDispatch = () => context?.dispatch ?? dispatchRef.value
+  const options = context?.options ?? sharedOptions
+  const lastRoll = context?.lastRoll ?? sharedLastRoll
+  const getRollResult = (requests) => rollDice(requests, context?.dispatch)
+  const send = (type, parameters) => {
+    if (Array.isArray(context?.held)) {
+      context.held.push({ type, parameters })
+      return Promise.resolve('')
+    }
+    return postToChat(type, parameters, {
+      visibility: options.visibility,
+      customDispatch: context?.dispatch,
+      characterId: context?.characterId,
+    })
+  }
   const sheet = store.sheet
   const techniques = store.techniques
   const ship = store.starship
@@ -193,9 +205,9 @@ export const useSheetRolls = () => {
   }
 
   const addToTracker = async (value) => {
-    const dispatch = dispatchRef.value
+    const dispatch = trackerDispatch()
     if (value == null || typeof dispatch?.addToTracker !== 'function') return false
-    const characterId = store.meta.id || initValues.character?.id
+    const characterId = store.meta.id || context?.characterId || initValues.character?.id
     try {
       let tokenId
       if (characterId && typeof dispatch.getTokens === 'function') {

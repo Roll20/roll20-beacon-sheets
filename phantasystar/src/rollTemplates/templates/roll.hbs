@@ -3,6 +3,7 @@
 
   {{#unless noTotal}}
   <div class="pstr-card__result">
+    {{#if rollLabel}}<div class="pstr-card__roll-label">{{rollLabel}}</div>{{/if}}
     <div class="pstr-card__total">{{total}}</div>
     {{#if resultType}}
       <div class="pstr-card__verdict">
@@ -19,6 +20,7 @@
   {{/unless}}
 
   {{> components}}
+  {{> damage}}
   {{> keyValues}}
   {{> textContent}}
 

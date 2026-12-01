@@ -5,7 +5,7 @@ import { PUBLIC, cardNoteFor, postOptionsFor } from '@/utility/rollVisibility.js
 export default async (
   type,
   parameters,
-  { visibility = PUBLIC, whisper = undefined, customDispatch } = {},
+  { visibility = PUBLIC, whisper = undefined, customDispatch, characterId } = {},
 ) => {
   const dispatch = customDispatch || dispatchRef.value
   const note = cardNoteFor(visibility)
@@ -14,7 +14,7 @@ export default async (
     parameters: note ? { ...parameters, whisperNote: note } : parameters,
   })
   await dispatch.post({
-    characterId: initValues.character.id,
+    characterId: characterId || initValues.character.id,
     content,
     options: whisper ? { whisper } : postOptionsFor(visibility),
   })

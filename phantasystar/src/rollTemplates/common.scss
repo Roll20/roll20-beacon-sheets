@@ -163,6 +163,33 @@ $dark-markers: '.sheet-darkmode';
     .pstr-card__verdict { color: var(--pstr-red); }
   }
 
+  &__damage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 10px 5px;
+    background: var(--pstr-panel-alt);
+    border-top: 1px solid rgba(var(--pstr-line-soft-rgb), 0.35);
+    border-bottom: 1px solid rgba(var(--pstr-line-soft-rgb), 0.3);
+
+    &.is-crit .pstr-card__damage-total { color: var(--pstr-green); }
+  }
+
+  &__damage-total {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--pstr-heading);
+  }
+
+  &__damage-type {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--pstr-text-muted);
+  }
+
   &__breakdown {
     display: flex;
     flex-wrap: wrap;
