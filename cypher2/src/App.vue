@@ -24,7 +24,7 @@ import {
   resolveCharacterSegment,
   resolveKitSegment
 } from '@/components/segments.js'
-import { resolveTheme } from '@/components/themes.js'
+import { resolveTheme, resolveColorMode } from '@/components/themes.js'
 import { useSheetStore } from '@/stores/sheetStore.js'
 import { useMetaStore } from '@/stores/metaStore.js'
 import { useNpcStore } from '@/stores/npcStore.js'
@@ -56,6 +56,19 @@ const KIT_PANELS = {
 const characterSegment = computed(() => resolveCharacterSegment(sheet.ui.characterSegment))
 const kitSegment = computed(() => resolveKitSegment(sheet.ui.kitSegment))
 const theme = computed(() => resolveTheme(sheet.ui.theme))
+// Roll20's light/dark setting for this viewer, from the meta store and never saved (ddd-sfwf).
+const colorMode = computed(() => resolveColorMode(meta.colorTheme))
+// The frame's own scrollbar, and the canvas below a short sheet, take their colour scheme
+// from the document root only, which no token block reaches. Cleared in light, so light
+// mode is exactly as it was.
+watch(
+  colorMode,
+  (mode) => {
+    if (mode === 'dark') document.documentElement.style.setProperty('color-scheme', 'dark')
+    else document.documentElement.style.removeProperty('color-scheme')
+  },
+  { immediate: true }
+)
 
 // Deliberately a local ref, not store state: a modal's open/closed status must not
 // persist to the character. updateCharacter deletes omitted keys (ddd-6qe), so
@@ -131,7 +144,7 @@ watch(() => npc.isNpc, (on) => {
      the ddd-2bv note in main.css. .play-strip, BOTH .pinned-rail elements and
      .clusters all carry it. -->
 <template>
-  <div class="cypher-sheet" :data-theme="theme">
+  <div class="cypher-sheet" :data-theme="theme" :data-mode="colorMode">
     <!-- Mode branch (ddd-zm47.2, spec §7). Character mode is the four regions below,
          unchanged. A <template> wrapper adds no element, so .cypher-sheet's direct grid
          items, and the Notes-last source order App.test.js asserts, are untouched. -->

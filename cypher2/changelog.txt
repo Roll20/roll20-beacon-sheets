@@ -1,6 +1,24 @@
 Cypher System 2 Character Sheet - Changelog
 ============================================
 
+2026-12-01
+- The sheet now has a dark mode. It follows Roll20's own light/dark setting, so
+  turn on Roll20's dark mode and the sheet goes dark with it, and turns light
+  again when you switch back, without closing the sheet. Base, Fantasy and
+  Science Fiction each have their own dark colours, and the Cypher logo gets
+  light lettering. Your choice is yours alone: a GM in dark mode and a player in
+  light mode each see their own.
+- Roll and item cards are now readable in Roll20's dark chat. Success, failure
+  and special results used to show as dark red and dark green on a dark
+  background.
+- The dimmed lines on roll and item cards are a little darker in light chat
+  too, because the faintest of them were hard to read.
+- Keyboard focus is now visible on the Pool and recovery roll buttons, skill
+  ratings, filled wound boxes, used recovery slots and the active Edit buttons.
+  The focus highlight used to blend into the button behind it.
+- In the Fantasy skin, the small grey labels are a little darker, so the
+  cypher limit and armor captions stay readable on the page background.
+
 2026-11-29
 - The guided roller now takes more than two assets. Some items grant assets
   beyond the usual two, and the roller's + button used to stop at 2. The chat

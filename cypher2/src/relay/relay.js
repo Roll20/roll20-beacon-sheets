@@ -188,6 +188,12 @@ export const createRelay = async ({ devMode = false, primaryStore = 'app', logMo
     // Beacon Provides access to settings, like campaign id for example
     store.setCampaignId(initValues.settings.campaignId)
     store.setPermissions(initValues.settings.owned, initValues.settings.gm)
+    // Roll20's light/dark setting, at init and on every settingsChange (ddd-sfwf).
+    store.setColorTheme(initValues.settings?.colorTheme)
+    watch(
+      () => initValues.settings?.colorTheme,
+      (value) => store.setColorTheme(value)
+    )
 
     // Watch for changes
     store.$subscribe(() => {
