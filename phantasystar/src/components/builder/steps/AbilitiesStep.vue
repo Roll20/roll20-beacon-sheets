@@ -6,7 +6,7 @@ import { sharedSettings } from '@/relay/sheetSettings.js'
 import { ABILITIES, formatModifier } from '@/rules/index.js'
 import {
   METHODS, FLOOR, CREATION_CAP,
-  rolledFaces, rolledValue, poolOf, poolLeft, pointsLeft, pointAllowed, bonusShape, abilityRows, limitedIncrease,
+  rolledFaces, rolledValue, poolOf, poolLeft, pointsLeft, pointAllowed, bonusShape, hasBonus, abilityRows, limitedIncrease,
 } from '@/builder/abilities.js'
 import { abilityPoints } from '@/builder/steps.js'
 import { FEAT_PENDING } from '@/builder/feats.js'
@@ -36,6 +36,7 @@ const setMethod = (id) => {
   if (id === a.value.method) return
   a.value.method = id
   a.value.values = {}
+  if (!hasBonus(a.value)) a.value.bonuses = {}
 }
 
 const rows = computed(() => abilityRows(a.value, limitedIncrease(builder.draft)))
@@ -230,7 +231,7 @@ const setFeat = (slot, name) => {
       </template>
     </div>
 
-    <div v-if="sharedSettings.abilityBonusSingle" class="bonus-mode">
+    <div v-if="sharedSettings.abilityBonusSingle && hasBonus(a)" class="bonus-mode">
       <span class="status__label">Bonus</span>
       <button type="button" class="tab tab--small" :class="{ 'tab--on': a.bonusMode !== 'one' }" @click="setBonusMode('two')">+1 to Two</button>
       <button type="button" class="tab tab--small" :class="{ 'tab--on': a.bonusMode === 'one' }" @click="setBonusMode('one')">+2 to One</button>
@@ -241,7 +242,7 @@ const setFeat = (slot, name) => {
         <tr>
           <th class="grid__name">Ability</th>
           <th>Base</th>
-          <th>Bonus <span class="count">{{ bonusPlaced }}/{{ shape.count }}</span></th>
+          <th v-if="hasBonus(a)">Bonus <span class="count">{{ bonusPlaced }}/{{ shape.count }}</span></th>
           <th v-if="improvementPoints">Level <span class="count">{{ improvementsSpent }}/{{ improvementPoints }}</span></th>
           <th>Total</th>
         </tr>
@@ -267,7 +268,7 @@ const setFeat = (slot, name) => {
               <option v-for="v in offered(r.id)" :key="v" :value="v">{{ formatModifier(v) }}</option>
             </select>
           </td>
-          <td>
+          <td v-if="hasBonus(a)">
             <button
               type="button"
               class="bonus"

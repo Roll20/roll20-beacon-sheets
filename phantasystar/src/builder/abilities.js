@@ -57,8 +57,12 @@ export const pointAllowed = (abilities, id, value) => {
   return dropped <= 1 && pointsLeft(next) >= 0;
 };
 
-export const bonusShape = (abilities) =>
-  abilities?.bonusMode === 'one' ? { count: 1, amount: 2 } : { count: 2, amount: 1 };
+export const bonusShape = (abilities) => {
+  if (!hasBonus(abilities)) return { count: 0, amount: 0 };
+  return abilities?.bonusMode === 'one' ? { count: 1, amount: 2 } : { count: 2, amount: 1 };
+};
+
+export const hasBonus = (abilities) => abilities?.method !== 'points';
 
 const total = (map) => ABILITY_IDS.reduce((sum, id) => sum + (int(map?.[id]) ?? 0), 0);
 
@@ -85,7 +89,7 @@ export const limitedIncrease = (draft = {}) => {
 export const abilityRows = (abilities, extra = {}) =>
   ABILITY_IDS.map((id) => {
     const base = int(abilities?.values?.[id]);
-    const bonus = int(abilities?.bonuses?.[id]) ?? 0;
+    const bonus = hasBonus(abilities) ? int(abilities?.bonuses?.[id]) ?? 0 : 0;
     const improvement = (int(abilities?.improvements?.[id]) ?? 0) + (int(extra[id]) ?? 0);
     const created = (base ?? 0) + bonus;
     return {
