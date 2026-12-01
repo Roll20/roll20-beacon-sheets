@@ -1,6 +1,12 @@
 Cypher System 2 Character Sheet - Changelog
 ============================================
 
+2026-11-29
+- The guided roller now takes more than two assets. Some items grant assets
+  beyond the usual two, and the roller's + button used to stop at 2. The chat
+  card now shows the real count as well. It used to print any number above two
+  as "assets +2", which described a smaller ease than the roll actually used.
+
 2026-11-24
 - Rolls from the sheet now show Roll20's 3D dice. Every roll made from the
   sheet used to post its result to chat with no dice on the table, even with

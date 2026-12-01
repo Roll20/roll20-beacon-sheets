@@ -263,8 +263,9 @@ watch(() => !!skill.value?.isProficiency, (isProf) => {
 }, { flush: 'sync' })
 
 // Asset prefill (owner ruling, ddd-5vb): picking a skill sets the stepper to
-// its stored asset — clamped to the roller's 0–2 domain so a stray value can't
-// overshoot — and stays adjustable for situational assets; changing skills
+// its stored asset — clamped to the schema's 0–2 domain for a skill, so a stray
+// stored value can't overshoot, while the stepper itself has no ceiling at all
+// (owner ruling 2026-11-21) — and stays adjustable for situational assets; changing skills
 // re-prefills, and clearing the skill resets to 0. Watches skillId, not
 // `skill`: a mid-flight hydrate replacing the rows array would re-resolve the
 // same selection to a new object and stomp a manual adjustment. flush:'sync'
@@ -670,7 +671,7 @@ const doRoll = async () => {
           <div class="roller__stepper">
             <button type="button" class="roller__step-down" aria-label="Decrease assets" :disabled="busy || assets <= 0" @click="assets--">−</button>
             <strong>{{ assets }}</strong>
-            <button type="button" class="roller__step-up" aria-label="Increase assets" :disabled="busy || assets >= 2" @click="assets++">+</button>
+            <button type="button" class="roller__step-up" aria-label="Increase assets" :disabled="busy" @click="assets++">+</button>
           </div>
         </div>
         <div class="roller__field roller__effort">
