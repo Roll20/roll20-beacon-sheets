@@ -13,6 +13,9 @@ export const useMetaStore = defineStore('meta', () => {
   const gmNotes = ref('')
   const token = ref({})
   const campaignId = ref(null)
+  // Roll20's light/dark setting for THIS viewer (ddd-sfwf). Never dehydrated: two viewers
+  // of one character can each have their own.
+  const colorTheme = ref(null)
   const permissions = reactive({
     isOwner: false,
     isGM: false
@@ -53,6 +56,7 @@ export const useMetaStore = defineStore('meta', () => {
     token,
     permissions,
     campaignId,
+    colorTheme,
     dehydrate,
     hydrate
   }

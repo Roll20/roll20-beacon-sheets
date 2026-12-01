@@ -29,9 +29,12 @@
     &--success { color: #1a6b1a; font-weight: 600; }
     &--failure { color: #8a1a1a; font-weight: 600; }
   }
+  // 0.85, not lower: it is the dimmest that keeps Roll20's own text at 4.5:1 on its
+  // bubble in both themes, 5.48:1 light and 4.69:1 dark (ddd-sfwf). 0.75 measured
+  // 4.29:1 in light chat.
   &__detail {
     font-size: 0.8rem;
-    opacity: 0.75;
+    opacity: 0.85;
   }
   // The attack's damage (ddd-keb3). It carries __detail too, for the eases/spend
   // rhythm, but it is not detail-weight: on an attack card the damage is the second
@@ -96,14 +99,16 @@
     letter-spacing: 0.04em;
     font-size: 0.9rem;
   }
+  // 0.85 for the same reason as .cypher-roll__detail.
   &__fields {
     font-size: 0.8rem;
-    opacity: 0.75;
+    opacity: 0.85;
   }
+  // Kept subordinate by its smaller italic face, not by fading: 0.6 measured 3.02:1.
   &__source {
     font-size: 0.75rem;
     font-style: italic;
-    opacity: 0.6;
+    opacity: 0.85;
   }
   // pre-wrap, NOT the default. Descriptions are multi-paragraph textareas; without
   // this every ability arrives in chat as one run-on paragraph, which would reproduce
@@ -114,5 +119,33 @@
     border-top: 1px solid #ddd;
     padding-top: 0.35rem;
     margin-top: 0.35rem;
+  }
+}
+
+// Roll20's dark chat (ddd-sfwf). Roll20 adds class `dark` to <html>, and its own
+// stylesheet keys on html.dark and html[data-theme=dark] both, so these do too, written
+// once with both prefixes so they cannot drift apart. Only the colours the cards set
+// themselves change. The text colour is Roll20's, inherited. Each value is measured
+// against the lightest dark bubble, #353535, by hostCss.test.js.
+html.dark,
+html[data-theme='dark'] {
+  .cypher-roll,
+  .cypher-item {
+    border-color: #9c86ee;
+  }
+  .cypher-roll__die--auto,
+  .cypher-roll__verdict--success {
+    color: #6fd28c;
+  }
+  .cypher-roll__verdict--failure,
+  .cypher-roll__special {
+    color: #ff9b96;
+  }
+  // The rule lines are decorative, so they only need to stop glaring.
+  .cypher-roll__verdict,
+  .cypher-roll__wounds,
+  .cypher-roll__nudge,
+  .cypher-item__prose {
+    border-top-color: #5c5c5c;
   }
 }

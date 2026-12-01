@@ -46,6 +46,9 @@ export const useAppStore = defineStore('app', () => {
   const setCampaignId = (campaignId) => {
     stores.meta.campaignId = campaignId
   }
+  const setColorTheme = (value) => {
+    stores.meta.colorTheme = value
+  }
 
-  return { ...stores, storeRegistry, dehydrateStore, hydrateStore, setPermissions, setCampaignId }
+  return { ...stores, storeRegistry, dehydrateStore, hydrateStore, setPermissions, setCampaignId, setColorTheme }
 })

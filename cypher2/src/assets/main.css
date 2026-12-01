@@ -109,7 +109,9 @@
   --cy-surface: #fdf1e3;
   --cy-field: #fffdf8;
   --cy-ink: #2b1c0c;
-  --cy-muted: #6f5636;
+  /* Darkened from the sampled #6f5636, which measured 4.41:1 under the field captions
+     that sit on --cy-bg (ddd-sfwf closeout). 4.73:1. */
+  --cy-muted: #695233;
   --cy-accent: #59320c;
   --cy-accent-contrast: #fdf1e3;
   --cy-accent-soft: #c7701a;     /* never carries small text */
@@ -169,6 +171,67 @@
   --cy-geo-banner-tracking: 0.16em;
   --cy-geo-chip-clip: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
   --cy-geo-chip-radius: 0;
+}
+
+/* -- DARK MODE (ddd-sfwf) -------------------------------------------------------
+   Roll20's own light/dark setting, which the relay puts on the sheet root as
+   data-mode. One block per skin, colours only: geometry carries over from the light
+   block, so the fantasy and sci-fi panel rings keep their ochre and cyan.
+   No printed dark art exists, so every value here is our derivation, measured
+   against spec 3.3's floors by tokens.test.js.
+   The accent inverts: light, so it reads as text on a dark surface, with dark
+   --cy-accent-contrast text on banners. color-scheme is the one ordinary
+   property, because native checkboxes, selects and scrollbars need it and no
+   variable can carry it. ------------------------------------------------------- */
+[data-theme='base'][data-mode='dark'] {
+  color-scheme: dark;
+  --cy-bg: #1b1514;
+  --cy-surface: #251d1b;
+  --cy-field: #141010;
+  --cy-ink: #f2e6e1;
+  --cy-muted: #bda8a1;
+  --cy-accent: #e9a49d;
+  --cy-accent-contrast: #2a1211;
+  --cy-accent-soft: #5e3631;
+  --cy-band: #3a2522;
+  --cy-warn: #ff8f86;
+  --cy-border: #8d6c64;
+  --cy-overlay: rgb(0 0 0 / 0.6);
+  --cy-wordmark: var(--cy-wordmark-dark);
+}
+
+[data-theme='fantasy'][data-mode='dark'] {
+  color-scheme: dark;
+  --cy-bg: #1c150d;
+  --cy-surface: #271e13;
+  --cy-field: #150f08;
+  --cy-ink: #f4e7d3;
+  --cy-muted: #c6ad8a;
+  --cy-accent: #ecbc7c;
+  --cy-accent-contrast: #2b1c0c;
+  --cy-accent-soft: #6b4114;
+  --cy-band: #43300f;
+  --cy-warn: #ff9472;
+  --cy-border: #c7701a;
+  --cy-overlay: rgb(0 0 0 / 0.6);
+  --cy-wordmark: var(--cy-wordmark-dark);
+}
+
+[data-theme='scifi'][data-mode='dark'] {
+  color-scheme: dark;
+  --cy-bg: #09131f;
+  --cy-surface: #0f1c2c;
+  --cy-field: #070f19;
+  --cy-ink: #e6f1fb;
+  --cy-muted: #9db4ca;
+  --cy-accent: #8cc3ff;
+  --cy-accent-contrast: #0a1a33;
+  --cy-accent-soft: #1b4a6e;
+  --cy-band: #132d47;
+  --cy-warn: #ff8fa0;
+  --cy-border: #5283c2;
+  --cy-overlay: rgb(0 0 0 / 0.6);
+  --cy-wordmark: var(--cy-wordmark-dark);
 }
 
 /* Tailwind namespace bridge. `inline` makes utilities emit var(--cy-*) directly,
@@ -534,7 +597,7 @@
   cursor: pointer;
 }
 .pool-card__roll:focus-visible,
-.recovery__roll:focus-visible { outline: 2px solid var(--cy-ink); outline-offset: -3px; }
+.recovery__roll:focus-visible { outline: 2px solid var(--cy-accent-contrast); outline-offset: -3px; }
 /* The printed sheet gives a pool TWO fields (Pool, Edge); this sheet has three
    (Current, Max, Edge). Three numeric inputs do not fit a 147px card at 480px — they
    render two-digit values clipped to "1(" — so the row wraps to 2+1 instead. The
@@ -586,6 +649,9 @@
 /* Icon-only pencil toggle: the fill IS the mode indicator (aria-pressed carries
    it for the screen reader). */
 .vitals__edit--active { background: var(--cy-accent); color: var(--cy-accent-contrast); }
+/* .btn's accent ring vanishes on the accent fill. Ties with .btn:focus-visible, so it
+   must stay below it (ddd-sfwf). */
+.vitals__edit--active:focus-visible { outline-color: var(--cy-accent-contrast); }
 .vitals__cols { display: flex; flex-wrap: wrap; }
 .vitals__col { flex: 1 1 13rem; min-width: 0; padding: 0.3rem 0.85rem 0.2rem 0.85rem; }
 /* Modifier classes, not compounds (`.shield.vitals__col`) — the specificity
@@ -665,6 +731,9 @@
 }
 .wound-pip--filled { background: var(--cy-warn); }
 .wound-pip:focus-visible { outline: 2px solid var(--cy-ink); outline-offset: -4px; }
+/* An ink ring is lost on the warn fill. Ties with the rule above, so it must stay below
+   it (ddd-sfwf). */
+.wound-pip--filled:focus-visible { outline-color: var(--cy-accent-contrast); }
 
 /* --- Shield (ddd-2g8) ---
    The shield column reuses .wounds__tier / .wounds__pips / .wound-pip wholesale —
@@ -899,6 +968,7 @@
 }
 .recovery__pip:checked { background: var(--cy-warn); }
 .recovery__pip:focus-visible { outline: 2px solid var(--cy-ink); outline-offset: -4px; }
+.recovery__pip:checked:focus-visible { outline-color: var(--cy-accent-contrast); }
 .recovery__bonus { display: grid; gap: 0.1rem; flex: 0 0 4rem; }
 /* The healing explainer (ddd-5v9): reference copy, muted like the slot notes
    but full-width under the track. */
@@ -1196,7 +1266,7 @@
   text-transform: uppercase;
   cursor: pointer;
 }
-.row-rating:focus-visible { outline: 2px solid var(--cy-ink); outline-offset: -3px; }
+.row-rating:focus-visible { outline: 2px solid var(--cy-accent-contrast); outline-offset: -3px; }
 
 .import__alert { border: var(--cy-geo-rule) solid var(--cy-warn); color: var(--cy-warn); border-radius: var(--cy-geo-corner); padding: 0.5rem; margin: 0.5rem 0; }
 .import__confirm { border: var(--cy-geo-rule) solid var(--cy-accent); border-radius: var(--cy-geo-corner); padding: 0.5rem; margin: 0.5rem 0; }
@@ -1368,6 +1438,8 @@
    .vitals__edit--active, and aria-pressed carries it for the screen reader. A single
    class after .btn, so it wins on source order. */
 .npc-card__edit--active { background: var(--cy-accent); color: var(--cy-accent-contrast); }
+/* As .vitals__edit--active:focus-visible: below .btn:focus-visible on purpose. */
+.npc-card__edit--active:focus-visible { outline-color: var(--cy-accent-contrast); }
 .npc-edit { display: grid; gap: 0.45rem; min-width: 0; }
 .npc-edit__row { display: grid; gap: 0.1rem; min-width: 0; }
 /* .field is width: 100%; the three numbers need a cap, not a full row. */

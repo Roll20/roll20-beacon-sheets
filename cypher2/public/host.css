@@ -37,7 +37,7 @@
 }
 .cypher-roll__detail {
   font-size: 0.8rem;
-  opacity: 0.75;
+  opacity: 0.85;
 }
 .cypher-roll__damage {
   font-size: 0.9rem;
@@ -81,12 +81,12 @@
 }
 .cypher-item__fields {
   font-size: 0.8rem;
-  opacity: 0.75;
+  opacity: 0.85;
 }
 .cypher-item__source {
   font-size: 0.75rem;
   font-style: italic;
-  opacity: 0.6;
+  opacity: 0.85;
 }
 .cypher-item__prose {
   white-space: pre-wrap;
@@ -94,4 +94,33 @@
   border-top: 1px solid #ddd;
   padding-top: 0.35rem;
   margin-top: 0.35rem;
+}
+
+html.dark .cypher-roll,
+html.dark .cypher-item,
+html[data-theme=dark] .cypher-roll,
+html[data-theme=dark] .cypher-item {
+  border-color: #9c86ee;
+}
+html.dark .cypher-roll__die--auto,
+html.dark .cypher-roll__verdict--success,
+html[data-theme=dark] .cypher-roll__die--auto,
+html[data-theme=dark] .cypher-roll__verdict--success {
+  color: #6fd28c;
+}
+html.dark .cypher-roll__verdict--failure,
+html.dark .cypher-roll__special,
+html[data-theme=dark] .cypher-roll__verdict--failure,
+html[data-theme=dark] .cypher-roll__special {
+  color: #ff9b96;
+}
+html.dark .cypher-roll__verdict,
+html.dark .cypher-roll__wounds,
+html.dark .cypher-roll__nudge,
+html.dark .cypher-item__prose,
+html[data-theme=dark] .cypher-roll__verdict,
+html[data-theme=dark] .cypher-roll__wounds,
+html[data-theme=dark] .cypher-roll__nudge,
+html[data-theme=dark] .cypher-item__prose {
+  border-top-color: #5c5c5c;
 }

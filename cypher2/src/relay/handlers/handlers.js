@@ -17,7 +17,14 @@ export const onChange = async ({ character }) => {
   console.log('onChange -> Example Sheet Relay', character)
 }
 
-export const onSettingsChange = () => {}
+// Roll20 sends this when the viewer changes a setting, today colorTheme or owned. A key
+// sent as undefined is not a change. The SDK does not await handlers, so this never throws.
+export const onSettingsChange = (args) => {
+  const settings = args?.settings
+  if (!settings || typeof settings !== 'object') return
+  const defined = Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined))
+  initValues.settings = { ...initValues.settings, ...defined }
+}
 
 export const onSharedSettingsChange = () => {}
 
