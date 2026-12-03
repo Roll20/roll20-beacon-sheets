@@ -38,7 +38,7 @@ const attackEaseParts = (attack) => {
 // caller, exactly as `assets` and `effortLevels` already do.
 export const easesLine = ({
   skill, attack = null, assets, effortLevels, eased,
-  stressHindrance = 0, situationalHindrance = 0, armorHindered = false, burnedStress = false
+  stressHindrance = 0, situationalHindrance = 0, woundHindrance = 0, armorHindered = false, burnedStress = false
 }) => {
   const parts = []
   // skillEase, never SKILL_EASES[rating] — one source with easedSteps (ddd-c8f)
@@ -64,6 +64,7 @@ export const easesLine = ({
   // thing twice rather than two spellings of it.
   const situational = Math.max(situationalHindrance, 0)
   if (situational > 0) parts.push(`situation ${signed(-situational)}`)
+  if (woundHindrance > 0) parts.push(`wounds ${signed(-woundHindrance)}`)
   // Clamped the way easedSteps clamps it: a negative hindrance adds no step, so it
   // must add no term either — `Stress +3` would describe an ease the math never gave.
   // `signed` for all three, so the minus sign is the card's U+2212 and not a hyphen.
@@ -309,7 +310,7 @@ export const luckLine = ({ luckCharged = 0, luckAfter = null, luckLabel = 'Luck'
 // no card. `luckAfter` is the caller's pair, built from ONE read like `stressAfter`, so the
 // two figures can never come from different snapshots. `luckLabel` is the Pool's stored name, because a player who renamed
 // it must not read "Luck" in chat.
-export const guidedRollTemplateData = ({ statLabel, skill, attack = null, initiative = false, assets, effortLevels, damageEffortLevels = 0, interp, cost, rawCost, edge, poolAfter, poolMax, refunded = false, damageTrack = false, emptied = false, surchargeTotal = 0, stressRule = false, stressHindrance = 0, situationalHindrance = 0, armorHindered = false, burnedStress = false, stressAfter = null, luckCharged = 0, poolCost = cost - luckCharged, luckAfter = null, luckLabel = 'Luck' }) => {
+export const guidedRollTemplateData = ({ statLabel, skill, attack = null, initiative = false, assets, effortLevels, damageEffortLevels = 0, interp, cost, rawCost, edge, poolAfter, poolMax, refunded = false, damageTrack = false, emptied = false, surchargeTotal = 0, stressRule = false, stressHindrance = 0, situationalHindrance = 0, woundHindrance = 0, armorHindered = false, burnedStress = false, stressAfter = null, luckCharged = 0, poolCost = cost - luckCharged, luckAfter = null, luckLabel = 'Luck' }) => {
   const damage = attack
     ? attackDamage({ weaponDamage: attack.damage, damageEffortLevels, die: interp.die })
     : null
@@ -326,7 +327,7 @@ export const guidedRollTemplateData = ({ statLabel, skill, attack = null, initia
     auto: interp.die === null,
     verdict: verdictLine(interp, { attack: !!attack }),
     tone: interp.difficulty === null ? null : interp.success ? 'success' : 'failure',
-    eases: easesLine({ skill, attack, assets, effortLevels, eased: interp.eased, stressHindrance, situationalHindrance, armorHindered, burnedStress }),
+    eases: easesLine({ skill, attack, assets, effortLevels, eased: interp.eased, stressHindrance, situationalHindrance, woundHindrance, armorHindered, burnedStress }),
     spend: spendLine({ cost, rawCost, edge, statLabel, poolAfter, poolMax, refunded, surchargeTotal, poolCost, luckCharged, luckLabel }),
     // null unless a level was burned, so the template's {{#if}} leaves every
     // other card unchanged.

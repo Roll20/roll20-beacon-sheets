@@ -8,7 +8,7 @@ import { clampInt } from '@/utility/clamp.js'
 import { dispatchRef } from '@/relay/relay.js'
 import { post } from '@/utility/post.js'
 import { createRollTemplate } from '@/rollTemplates/index.js'
-import { interpretStatRoll, interpretGuidedRoll, easedSteps, effortCost, rawEffortCost, stressLevels, SITUATIONAL_HINDRANCE_MAX } from '@/dice/rolls.js'
+import { interpretStatRoll, interpretGuidedRoll, easedSteps, effortCost, rawEffortCost, stressLevels, woundSteps, SITUATIONAL_HINDRANCE_MAX } from '@/dice/rolls.js'
 import { guidedRollTemplateData } from '@/rollTemplates/guidedCard.js'
 import { recoveryRollTemplateData } from '@/rollTemplates/recoveryCard.js'
 import { itemCardTemplateData } from '@/rollTemplates/itemCard.js'
@@ -436,7 +436,12 @@ const sheetStore = () => {
     ]).finally(() => clearTimeout(timer))
   }
 
-  const rollGuided = async ({ stat, skillId = null, attackId = null, initiative = false, assets = 0, effortLevels = 0, damageEffortLevels = 0, difficulty = null, stressHindrance = 0, situationalHindrance = 0, armorHindered = false, burnStress = false, luckSpend = 0 }) => {
+  // ddd-bwb8. The most steps wounds can hinder a roll by, read by the roller and by
+  // rollGuided so the two share one answer. 0 under the damage-track rule, which replaces
+  // the wound boxes on the sheet and leaves whatever they held where nobody can clear it.
+  const woundHindranceMax = computed(() => (rules.value.damageTrack ? 0 : woundSteps(wounds.value)))
+
+  const rollGuided = async ({ stat, skillId = null, attackId = null, initiative = false, assets = 0, effortLevels = 0, damageEffortLevels = 0, difficulty = null, stressHindrance = 0, situationalHindrance = 0, woundHindrance = 0, armorHindered = false, burnStress = false, luckSpend = 0 }) => {
     // Resolution-boundary clamps (the modal mirrors both, but no caller may
     // exceed them): Effort ≤ the character's Effort stat; difficulty 0–10.
     // Policy: silent normalization — the card is built from the clamped
@@ -615,6 +620,7 @@ const sheetStore = () => {
     // can reach neither, its ref being an integer bounded by its own stepper, so this
     // guards the direct caller the comment above promises to guard (2026-10-29 review).
     const situational = Math.min(Math.max(Math.floor(situationalHindrance) || 0, 0), SITUATIONAL_HINDRANCE_MAX)
+    const woundsHinder = Math.min(clampInt(woundHindrance), woundHindranceMax.value)
     // Worn armor hinders Speed-based tasks (Magnus). Gated on the rule too: the toggle
     // lives in the Stress column and the book rule comes with it.
     const armor = armorHindered === true && stressRule && wearingArmor.value === true && stat === 'speed'
@@ -626,6 +632,7 @@ const sheetStore = () => {
       effortLevels: levels,
       stressHindrance: hindrance,
       situationalHindrance: situational,
+      woundHindrance: woundsHinder,
       armorHindered: armor,
       burnedStress: burn
     })
@@ -843,7 +850,7 @@ const sheetStore = () => {
         statLabel, skill, attack, initiative, assets, effortLevels: levels, damageEffortLevels: damageLevels,
         interp, cost, rawCost, edge, poolAfter: shownAfter, poolMax: shownMax, refunded,
         damageTrack: trackOn, emptied, surchargeTotal, stressRule,
-        stressHindrance: hindrance, situationalHindrance: situational, armorHindered: armor, burnedStress: burn,
+        stressHindrance: hindrance, situationalHindrance: situational, woundHindrance: woundsHinder, armorHindered: armor, burnedStress: burn,
         stressAfter: shownStress,
         // `poolCost`, never `cost`: the stat Pool's share is what left the Pool, and a
         // card claiming the whole cost is the defect these four inputs exist to fix.
@@ -1328,7 +1335,7 @@ const sheetStore = () => {
     showDropNotice, dismissDropNotice, announceDrop, highlightDroppedRow,
     postItem, rollStat, rollerStat, rollerSkillId, rollerAttackId, rollerInitiative,
     rollerSession, rollerOpen,
-    rollIntent, rollSkill, rollAttack, rollInitiative, rollGuided, rollRecovery, dehydrate, hydrate
+    rollIntent, rollSkill, rollAttack, rollInitiative, woundHindranceMax, rollGuided, rollRecovery, dehydrate, hydrate
   }
 }
 
