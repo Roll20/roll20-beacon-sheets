@@ -64,6 +64,10 @@ const stressHindrance = ref(0) // seeded from the live ceiling by the watcher be
 // Nothing resets it between opens, because nothing has to: App keys this modal by
 // rollerSession, so each open is a fresh mount and a fresh ref(0).
 const situationalHindrance = ref(0)
+// ddd-bwb8. What the player IGNORES, not what hinders them, so the roll follows the marked
+// wounds in both directions with nothing to seed or re-clamp. Ignore the Pain (Never Says
+// Die) is the reason it can be more than 0.
+const woundStepsIgnored = ref(0)
 const armorHindered = ref(true) // defaults to CHECKED (spec §6.3): the book hinders by default
 const burnStress = ref(false)
 // Owner, 2026-10-26, walkthrough item 12: the book copy beside the burn box goes behind a
@@ -221,6 +225,10 @@ const resolvedHindrance = computed(() =>
 const resolvedSituational = computed(() =>
   Math.min(Math.max(situationalHindrance.value, 0), SITUATIONAL_HINDRANCE_MAX)
 )
+const resolvedWounds = computed(() => Math.max(0, sheet.woundHindranceMax - woundStepsIgnored.value))
+// Set from the RESOLVED value, so the + answers its first press even when the wounds have
+// fallen below what was being ignored.
+const setWounds = (steps) => { woundStepsIgnored.value = sheet.woundHindranceMax - steps }
 
 // ddd-khaj: the impaired damage-track surcharge, one extra point PER LEVEL of Effort.
 // Derived EXACTLY as the store derives it (sheetStore.js:484), the damage-track gate
@@ -370,6 +378,7 @@ const eased = computed(() => easedSteps({
   // The RESOLVED values, never the refs (spec §6.3).
   stressHindrance: resolvedHindrance.value,
   situationalHindrance: resolvedSituational.value,
+  woundHindrance: resolvedWounds.value,
   armorHindered: resolvedArmor.value,
   burnedStress: resolvedBurn.value
 }))
@@ -416,6 +425,7 @@ const breakdown = computed(() =>
     effortLevels: effortLevels.value, eased: eased.value,
     stressHindrance: resolvedHindrance.value,
     situationalHindrance: resolvedSituational.value,
+    woundHindrance: resolvedWounds.value,
     armorHindered: resolvedArmor.value,
     burnedStress: resolvedBurn.value
   })
@@ -494,7 +504,7 @@ const normalizeDifficulty = () => {
 // MOST likely to reach for after an insufficient-pool refusal: taking points from Luck is
 // how that refusal gets corrected.
 watch([skillId, showAllSkills, assets, effortLevels, damageEffortLevels, difficultyRaw, stat,
-  stressHindrance, situationalHindrance, armorHindered, burnStress, luckSpend], () => {
+  stressHindrance, situationalHindrance, woundStepsIgnored, armorHindered, burnStress, luckSpend], () => {
   error.value = null
 }, { flush: 'sync' })
 
@@ -541,6 +551,7 @@ const doRoll = async () => {
       // The store gates all three again at its own resolution boundary (ddd-xrug).
       stressHindrance: resolvedHindrance.value,
       situationalHindrance: resolvedSituational.value,
+      woundHindrance: resolvedWounds.value,
       armorHindered: resolvedArmor.value,
       burnStress: resolvedBurn.value,
       // The resolved ALLOCATION (ddd-xrug.1), never the raw ref and never luckShare: the
@@ -717,13 +728,22 @@ const doRoll = async () => {
         </label>
       </div>
 
-      <!-- The Magnus Hindrances group (ddd-xrug, spec §6.3): below the steppers, above
-           the summary it changes. The Stress stepper's gate is the rule itself; each
-           checkbox carries its own further conditions, and every value reaches the
-           preview and the roll through a resolved computed, never its ref. -->
-      <div v-if="stressRule" class="roller__hindrances">
-        <span class="roller__label">Hindrances</span>
-        <div class="roller__field roller__stress">
+      <!-- The hindrances the character's own state imposes (ddd-xrug, spec §6.3; ddd-bwb8):
+           below the steppers, above the summary they change. Wounds show on any character
+           they hinder; the rest are Magnus and gated on the Stress rule, each checkbox with
+           its own further conditions. Every value reaches the preview and the roll through
+           a resolved computed, never its ref. -->
+      <div v-if="stressRule || sheet.woundHindranceMax > 0" class="roller__hindrances">
+        <span v-if="stressRule" class="roller__label">Hindrances</span>
+        <div v-if="sheet.woundHindranceMax > 0" class="roller__field roller__wounds">
+          <span class="roller__label">Wound hindrance (max {{ sheet.woundHindranceMax }})</span>
+          <div class="roller__stepper">
+            <button type="button" class="roller__step-down" aria-label="Decrease wound hindrance" :disabled="busy || resolvedWounds <= 0" @click="setWounds(resolvedWounds - 1)">−</button>
+            <strong>{{ resolvedWounds }}</strong>
+            <button type="button" class="roller__step-up" aria-label="Increase wound hindrance" :disabled="busy || resolvedWounds >= sheet.woundHindranceMax" @click="setWounds(resolvedWounds + 1)">+</button>
+          </div>
+        </div>
+        <div v-if="stressRule" class="roller__field roller__stress">
           <!-- The ceiling is the live post-burn level, printed like the Effort stepper's
                so the player can see why the + is dead. -->
           <span class="roller__label">Stress hindrance (max {{ hindranceCeiling }})</span>
