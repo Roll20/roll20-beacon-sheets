@@ -1,0 +1,21 @@
+# Attribution and reference notes
+
+Project source is released under GPL-3.0; see LICENSE. No COMP/CON branding artwork or character illustrations are included. This is an unofficial fan project, not an official Massif Press or COMP/CON release.
+
+Lancer Field Console is not an official Lancer product; it is a third party work, and is not affiliated with Massif Press. Lancer Field Console is published via the Lancer Third Party License.
+
+Lancer is copyright Massif Press. Thank you to Massif Press for use of the Lancer setting and system.
+
+The permitted third-party badge in `src/assets/powered-by-lancer.svg` is provided by Massif Press under https://massifpress.com/legal (retrieved 2026-12-03 from https://massifpress.com/images/legal/powered_by_Lancer-01.svg). It is displayed unchanged, is not an official product logo, and is not relicensed under this project's software license.
+
+COMP/CON (Massif Press and contributors), GPL-3.0: https://github.com/massif-press/compcon . Its serializers, LCP parser, stat providers, and public UI informed the import mappings, calculations, and visual language. Exact inspected upstream commits and file paths are recorded in `reference/provenance.json`. Application source was independently organized for Beacon rather than embedding the whole COMP/CON application.
+
+Roll20 Beacon SDK and advanced example: https://github.com/Roll20/roll20-beacon-sheets/tree/main/sheets/advanced-example-sheet . The SDK is installed through npm; its package license/terms apply. The example's separation of offline/host adapters, event handlers, and Vite production outputs informed this project's integration.
+
+Vue, Vite, TypeScript, Vitest, Playwright, JSZip, DOMPurify, and the Beacon SDK are third-party dependencies. Builds copy notices for the installed production dependency tree (a superset of modules retained in the browser bundle) to `licenses/dependencies/`, with a version/license manifest and combined `THIRD_PARTY_NOTICES.txt`. Fontsource distributes Inter, Barlow Condensed, and IBM Plex Mono; font licenses are also copied into `licenses/`.
+
+`regexp-quote` 0.0.0 omits its license file in npm; `licenses/regexp-quote.txt` preserves the author's MIT notice from https://github.com/dbrock/node-regexp-quote/blob/master/MIT-LICENSE. Beacon SDK 0.2.3 declares ISC but ships no separate copyright/license notice; `licenses/beacon-sdk-ISC.txt` records that provenance and the standard ISC terms without inventing a copyright holder. The draft PR asks Roll20 to confirm any additional SDK attribution before release.
+
+LANCER is published by Massif Press. Game rules, setting, art, and third-party LCP content have their own rights and are not relicensed by this software license. No paid rules database is bundled. Synthetic pilot/NPC examples contain illustrative/demo entries and basic play statistics, not complete sourcebook content.
+
+An optional private test can read `fixtures/europa-cega.lcp`. The file is not distributed here; that test is skipped in a clean checkout. No player exports, portrait URLs from player exports, or private/paid LCP files are included.

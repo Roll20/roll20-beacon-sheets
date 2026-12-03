@@ -1,0 +1,34 @@
+{
+  "inspectedOn": "2026-12-02",
+  "compcon": {
+    "repo": "https://github.com/massif-press/compcon",
+    "commit": "f925a745f7b5e5f82e35a7bd809a830b2349a7be",
+    "paths": [
+      "src/io/Data.ts",
+      "src/io/ContentPackParser.ts",
+      "src/features/pilot_management/PilotSheet/usePilotActions.ts",
+      "src/classes/pilot/Pilot.ts",
+      "src/classes/mech/Mech.ts",
+      "src/classes/npc/unit/Unit.ts",
+      "src/classes/components/combat/stats/StatController.ts",
+      "src/classes/mech/components/MechStatProvider.ts",
+      "src/classes/pilot/components/PilotStatController.ts",
+      "src/classes/mech/components/loadout/MechLoadout.ts",
+      "src/classes/mech/components/equipment/MechWeapon.ts",
+      "src/classes/npc/class/NpcClassStats.ts"
+    ]
+  },
+  "beacon": {
+    "repo": "https://github.com/Roll20/roll20-beacon-sheets",
+    "commit": "d980f702292b77d964dc56de0a35c975b77b6c0e",
+    "example": "sheets/advanced-example-sheet",
+    "sdk": "0.2.3"
+  },
+  "visualReference": "COMP/CON v3.0.10 public home and roster; isolated unsigned-in browser",
+  "fixtures": "Synthetic native-v3-shaped exports. Optional private campaign LCP tests skip when the fixture is absent. A real pilot export was privately inspected during portrait troubleshooting and is not distributed.",
+  "badge": {
+    "source": "https://massifpress.com/images/legal/powered_by_Lancer-01.svg",
+    "policy": "https://massifpress.com/legal",
+    "retrievedOn": "2026-12-03"
+  }
+}

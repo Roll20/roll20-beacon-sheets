@@ -1,0 +1,59 @@
+import { describe, it, expect, vi } from 'vitest';
+import { pilotExample } from '../src/data/examples';
+import { readCharacter, importCharacter } from '../src/domain/importer';
+const harness = vi.hoisted(() => ({ config: null as any, dispatch: { update: vi.fn(), roll: vi.fn(), post: vi.fn() } }));
+vi.mock('@roll20-official/beacon-sdk', () => ({ initRelay: async (config: any) => {
+  harness.config = config;
+  config.handlers.onInit({ character: { id: 'roll20-id', attributes: {} }, settings: { owned: true, gm: false } });
+  return harness.dispatch;
+} }));
+import { connectBeacon } from '../src/adapters/beacon';
+const doc = () => importCharacter(readCharacter(JSON.stringify(pilotExample)), [], { mechIndex: 0, loadoutIndex: 0, choices: {} }).document!;
+describe('Beacon boundary (mock host, not live Roll20)', () => {
+  it('persists one atomic attribute without replacing unrelated host data and ignores its echo', async () => {
+    const events = { load: vi.fn(), permissions: vi.fn(), error: vi.fn() }; const adapter = await connectBeacon(events);
+    await adapter.save(doc());
+    const payload = harness.dispatch.update.mock.lastCall![0];
+    expect(payload.character.id).toBe('roll20-id'); expect(JSON.parse(payload.character.attributes.lancerSheet).callsign).toBe('KESTREL');
+    harness.config.handlers.onChange({ character: payload.character });
+    expect(events.load).toHaveBeenCalledTimes(1);
+    harness.config.handlers.onChange({ character: { id: 'roll20-id', attributes: { ...payload.character.attributes, lancerRevision: 'another-browser' } } });
+    expect(events.load).toHaveBeenCalledTimes(2);
+  });
+  it('honors read-only permission changes', async () => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    harness.config.handlers.onSettingsChange({ settings: { owned: false } });
+    await expect(adapter.save(doc())).rejects.toThrow(/permission/);
+    await expect(adapter.roll({ actor: 'x', title: 'x', expression: '1d20', whisper: false })).rejects.toThrow(/permission/);
+  });
+  it('sends dice through Beacon, escapes chat text, and whispers GM when requested', async () => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    harness.dispatch.roll.mockResolvedValue({ results: { result: { results: { result: 17, dice: [{ sides: 20, dice: 1, results: [14] }] } } } });
+    const result = await adapter.roll({ actor: '<actor>', callsign: '<callsign>', title: '<script>bad</script>', expression: '1d20+3', whisper: true });
+    expect(harness.dispatch.roll).toHaveBeenLastCalledWith({ rolls: { result: '1d20+3' } });
+    const post = harness.dispatch.post.mock.lastCall![0]; expect(post.options.whisper).toBe('gm'); expect(post.content).not.toContain('<script>');
+    expect(post.content).toContain('&lt;actor&gt;');
+    expect(post.content).toContain('<b>&lt;callsign&gt;</b>');
+    expect(post.content).toContain('lancer-roll-banner');
+    expect(post.content).toContain('&lt;script&gt;bad&lt;/script&gt;');
+    expect(post.content).toContain('<strong>17</strong>');
+    expect(post.content).toContain('<div class="lancer-roll-formula">1d20+3</div>');
+    expect(post.content).toContain('lancer-roll--dark');
+    expect(post.content).not.toMatch(/sides|results|\[14\]/);
+    expect(result.detail).toBe('');
+    expect(result.offline).toBe(false); expect(result.total).toBe(17);
+    await adapter.roll({ actor: 'Pilot', title: 'Check', expression: '1d20+3', whisper: false, theme: 'light' });
+    expect(harness.dispatch.post.mock.lastCall![0].content).toContain('lancer-roll--light');
+    expect(harness.dispatch.post.mock.lastCall![0].content).toContain('<div class="lancer-roll-actor"><b>Pilot</b></div>');
+    expect(harness.dispatch.post.mock.lastCall![0].options).toEqual({});
+  });
+  it('maps token HP to the selected mech and pilot_hp to the pilot', async () => {
+    await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    const character = { id: 'roll20-id', attributes: { lancerSheet: JSON.stringify(doc()) } };
+    expect(harness.config.computed.hp.get({ character })).toEqual({ current: 14, max: 14 });
+    expect(harness.config.computed.pilot_hp.get({ character })).toEqual({ current: 6, max: 6 });
+    await harness.config.computed.hp.set({ character, dispatch: harness.dispatch }, '-3');
+    const updated = JSON.parse(harness.dispatch.update.mock.lastCall![0].character.attributes.lancerSheet);
+    expect(updated.state['example-mech-wayfarer'].resources.hp.current).toBe(11);
+  });
+});

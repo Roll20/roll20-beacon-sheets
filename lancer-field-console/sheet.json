@@ -1,0 +1,9 @@
+{
+  "advanced": true,
+  "legacy": false,
+  "authors": "nodata (Faustian Deal) cdorff@gmail.com",
+  "preview": "preview.png",
+  "instructions": "Unofficial LANCER play sheet. Import native COMP/CON v3 pilot or standard NPC JSON and any required LCPs. Character creation remains in COMP/CON.",
+  "requestedSize": "1100x850",
+  "tags": "Alpha,Automated Dice"
+}
