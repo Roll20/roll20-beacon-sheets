@@ -1,6 +1,19 @@
 Cypher System 2 Character Sheet - Changelog
 ============================================
 
+2026-12-02
+- Wounds now hinder your rolls on their own. When you open the roll dialog, a
+  Wound hindrance control is already set from the wounds you have marked: one
+  step once your last moderate wound is taken, plus one step for each major
+  wound. It goes into the result and is named on the chat card, and it clears as
+  you heal.
+- You can turn it down before rolling, for an ability like Ignore the Pain. It
+  never goes above the wounds you have marked, and a shield's wounds do not
+  count.
+- It does not appear for a character using the damage track, which replaces
+  wounds. The quick d20 on a Pool still rolls with no modifiers at all, as it
+  always has.
+
 2026-12-01
 - The sheet now has a dark mode. It follows Roll20's own light/dark setting, so
   turn on Roll20's dark mode and the sheet goes dark with it, and turns light

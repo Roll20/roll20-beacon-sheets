@@ -108,6 +108,19 @@ export const modifierEase = (modifier) => {
 export const stressLevels = (points) =>
   Number.isInteger(points) && points > 0 ? Math.floor(points / 3) : 0
 
+// ddd-bwb8. Steps a character's own wounds hinder every action by: one once the last
+// moderate wound is taken, plus one per major wound. Minor wounds never hinder. Counted up
+// to the tier's max, which is how many boxes the sheet draws. The integer guard is
+// stressLevels' own, for the same reason: hydrate checks only that `wounds` is an object.
+export const woundSteps = (wounds) => {
+  const taken = (tier) =>
+    Number.isInteger(tier?.current) && Number.isInteger(tier.max)
+      ? Math.max(0, Math.min(tier.current, tier.max))
+      : 0
+  const moderate = taken(wounds?.moderate)
+  return (moderate > 0 && moderate === wounds.moderate.max ? 1 : 0) + taken(wounds?.major)
+}
+
 // weaponClass/modifier default to null, so the skill-roll callers that pass neither
 // are unchanged — one ease function for both roll kinds means the modal preview,
 // the store and the chat card can never describe different numbers. The three
@@ -128,12 +141,14 @@ export const easedSteps = ({
   effortLevels = 0,
   stressHindrance = 0,
   situationalHindrance = 0,
+  woundHindrance = 0,
   armorHindered = false,
   burnedStress = false
 }) =>
   skillEase(skillRating) + weaponClassEase(weaponClass) + modifierEase(modifier) +
   Math.max(assets, 0) + Math.max(effortLevels, 0) -
   Math.max(stressHindrance, 0) - Math.max(situationalHindrance, 0) -
+  Math.max(woundHindrance, 0) -
   (armorHindered ? 1 : 0) + (burnedStress ? 1 : 0)
 
 // ddd-hcn3. The GM's "that is hindered two steps", which a current-edition table had
