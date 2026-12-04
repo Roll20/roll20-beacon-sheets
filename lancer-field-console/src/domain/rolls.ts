@@ -1,5 +1,8 @@
 export interface RollRequest { title: string; expression: string; actor: string; callsign?: string; whisper: boolean; theme?: 'dark' | 'light' }
-export interface RollResult extends RollRequest { total: number; detail: string; offline: boolean }
+export interface DieFace { value: number; discarded?: boolean }
+export interface DiceGroup { label: string; sides: number; faces: DieFace[]; note?: string }
+export interface DiceBreakdown { groups: DiceGroup[]; modifiers: number[]; unavailable: boolean }
+export interface RollResult extends RollRequest { total: number; detail: string; offline: boolean; dice?: DiceBreakdown }
 interface Term { sign: number; count: number; sides: number; keep?: number; reroll: boolean; flat?: number }
 
 export function parseExpression(input: string): Term[] {
@@ -32,7 +35,7 @@ export function damageExpression(expression: string, critical = false, overkill 
 
 export function previewRoll(request: RollRequest, random = Math.random): RollResult {
   let total = 0;
-  const details: string[] = [];
+  const groups: { sides: number; dice: number; results: number[] }[] = [];
   for (const t of parseExpression(request.expression)) {
     if (t.flat !== undefined) { total += t.sign * t.flat; continue; }
     const dice: number[] = [];
@@ -44,9 +47,48 @@ export function previewRoll(request: RollRequest, random = Math.random): RollRes
     }
     const kept = [...dice].sort((a, b) => b - a).slice(0, t.keep || t.count);
     total += t.sign * kept.reduce((a, b) => a + b, 0);
-    details.push(`[${dice.join(', ')}]${t.keep ? ` keep ${kept.join(', ')}` : ''}`);
+    groups.push({ sides: t.sides, dice: t.count, results: dice });
   }
-  return { ...request, total, detail: details.join(' · '), offline: true };
+  const dice = diceBreakdown(request.expression, groups);
+  return { ...request, total, dice, detail: describeDice(dice), offline: true };
+}
+
+// Accept only Beacon's documented grouped results. Do not infer missing faces
+// from the total, flattened arrays, or undocumented reroll-history payloads.
+export function diceBreakdown(expression: string, payload: unknown): DiceBreakdown {
+  const terms = parseExpression(expression);
+  const diceTerms = terms.filter(t => t.flat === undefined);
+  const modifiers = terms.filter(t => t.flat !== undefined).map(t => t.sign * t.flat!);
+  if (!diceTerms.length) return { groups: [], modifiers, unavailable: false };
+  if (!Array.isArray(payload) || !payload.length || payload.length > 20) return { groups: [], modifiers, unavailable: true };
+  const valid = (g: any): g is { sides: number; dice: number; results: number[] } => !!g &&
+    Number.isInteger(g.sides) && g.sides >= 2 && g.sides <= 1000 &&
+    Number.isInteger(g.dice) && g.dice >= 1 && g.dice <= 100 &&
+    Array.isArray(g.results) && g.results.length > 0 && g.results.length <= 10000 &&
+    g.results.every((n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= g.sides);
+  // Require a complete structural match before assigning signs or keep rules.
+  const aligned = payload.length === diceTerms.length && payload.every((g, i) => valid(g) && g.sides === diceTerms[i].sides && g.dice === diceTerms[i].count);
+  const groups: DiceGroup[] = [];
+  let unavailable = !aligned;
+  payload.forEach((g, i) => {
+    if (!valid(g)) { unavailable = true; return; }
+    const term = aligned ? diceTerms[i] : undefined;
+    const complete = !!term && g.results.length === term.count && (!term.reroll || !g.results.includes(1));
+    let kept: Set<number> | undefined;
+    if (complete && term.keep !== undefined) {
+      kept = new Set(g.results.map((value, index) => ({ value, index })).sort((a, b) => b.value - a.value || a.index - b.index).slice(0, term.keep).map(d => d.index));
+    }
+    const label = term ? `${term.sign < 0 ? '−' : '+'}${term.count}d${term.sides}${term.reroll ? 'r1' : ''}${term.keep !== undefined ? `kh${term.keep}` : ''}` : `Reported ${g.dice}d${g.sides}`;
+    groups.push({ label, sides: g.sides, faces: g.results.map((value, index) => ({ value, ...(kept ? { discarded: !kept.has(index) } : {}) })),
+      ...(!complete ? { note: 'Reported values; kept and rerolled dice are not identified.' } : term.reroll ? { note: 'Final dice; reroll history unavailable.' } : {}) });
+  });
+  return { groups, modifiers, unavailable };
+}
+
+export function describeDice(dice: DiceBreakdown): string {
+  return [...dice.groups.map(g => `${g.label}: ${g.faces.map(f => `${f.value}${f.discarded ? ' (discarded)' : ''}`).join(', ')}${g.note ? ` — ${g.note}` : ''}`),
+    ...dice.modifiers.map(n => `Modifier ${n >= 0 ? '+' : '−'}${Math.abs(n)}`),
+    ...(dice.unavailable ? ['Individual dice unavailable for some or all of this roll.'] : [])].join(' · ');
 }
 
 export function escapeHTML(value: string): string { return value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!)); }

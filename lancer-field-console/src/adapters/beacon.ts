@@ -1,6 +1,6 @@
 import { initRelay, type Dispatch, type Character, type JSONObject, type Settings } from '@roll20-official/beacon-sdk';
 import { decodeDocument } from './storage';
-import { parseExpression, type RollRequest, type RollResult } from '../domain/rolls';
+import { diceBreakdown, describeDice, parseExpression, type RollRequest, type RollResult } from '../domain/rolls';
 import { renderRollCard } from '../domain/chat';
 import type { SheetDocument } from '../domain/types';
 
@@ -70,12 +70,14 @@ export async function connectBeacon(events: HostEvents) {
       if (!(owned || gm)) throw new Error('You do not have permission to roll for this character.');
       parseExpression(request.expression);
       const response = await dispatch.roll({ rolls: { result: request.expression } });
-      const result = response.results.result;
+      const result = response?.results?.result;
       const total = result?.results?.result;
       if (!Number.isFinite(total)) throw new Error('Roll20 returned no roll total.');
-      // Chat is a result card; the SDK's raw dice payload is not player-facing text.
-      await dispatch.post({ characterId, content: renderRollCard(request, total), options: request.whisper ? { whisper: 'gm' } : {} });
-      return { ...request, total, detail: '', offline: false };
+      if (typeof response.messageId !== 'string' || !response.messageId.trim()) throw new Error('Roll20 returned no roll message ID. No chat card was posted.');
+      const dice = diceBreakdown(request.expression, result.results.rolls);
+      // Posting under the original roll ID lets Roll20 animate its 3D dice.
+      await dispatch.post({ characterId, messageId: response.messageId, content: renderRollCard(request, total, dice), options: request.whisper ? { whisper: 'gm' } : {} });
+      return { ...request, total, dice, detail: describeDice(dice), offline: false };
     },
   };
 }

@@ -89,3 +89,13 @@
   padding: 10px 16px;
   font: 400 12px/1.4 'IBM Plex Mono', Consolas, monospace;
 }
+
+.lancer-roll .lancer-roll-dice { display: flex; flex-direction: column; gap: 9px; padding: 0 16px 14px; }
+.lancer-roll .lancer-dice-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; min-width: 0; }
+.lancer-roll .lancer-dice-label, .lancer-roll .lancer-dice-modifier { color: var(--lancer-chat-text) !important; font: 400 11px/1.5 'IBM Plex Mono', Consolas, monospace; }
+.lancer-roll .lancer-dice-faces { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; max-width: 100%; }
+.lancer-roll .lancer-die { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 28px; padding: 4px 6px; box-sizing: border-box; background: var(--lancer-chat-inset) !important; border: 1px solid var(--lancer-chat-border); color: var(--lancer-chat-text) !important; font: 600 13px/1.4 'IBM Plex Mono', Consolas, monospace; }
+.lancer-roll .lancer-die--discarded { border-style: dashed; }
+.lancer-roll .lancer-die--discarded .lancer-die-value { text-decoration: line-through; }
+.lancer-roll .lancer-die small { display: block; color: var(--lancer-chat-text) !important; font: 400 9px/1.3 Inter, Arial, sans-serif; }
+.lancer-roll .lancer-dice-note { display: block; flex-basis: 100%; color: var(--lancer-chat-text) !important; font: 400 10px/1.5 Inter, Arial, sans-serif; }

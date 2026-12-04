@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { pilotExample } from '../src/data/examples';
 import { readCharacter, importCharacter } from '../src/domain/importer';
 const harness = vi.hoisted(() => ({ config: null as any, dispatch: { update: vi.fn(), roll: vi.fn(), post: vi.fn() } }));
@@ -10,6 +10,7 @@ vi.mock('@roll20-official/beacon-sdk', () => ({ initRelay: async (config: any) =
 import { connectBeacon } from '../src/adapters/beacon';
 const doc = () => importCharacter(readCharacter(JSON.stringify(pilotExample)), [], { mechIndex: 0, loadoutIndex: 0, choices: {} }).document!;
 describe('Beacon boundary (mock host, not live Roll20)', () => {
+  beforeEach(() => vi.clearAllMocks());
   it('persists one atomic attribute without replacing unrelated host data and ignores its echo', async () => {
     const events = { load: vi.fn(), permissions: vi.fn(), error: vi.fn() }; const adapter = await connectBeacon(events);
     await adapter.save(doc());
@@ -28,10 +29,13 @@ describe('Beacon boundary (mock host, not live Roll20)', () => {
   });
   it('sends dice through Beacon, escapes chat text, and whispers GM when requested', async () => {
     const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
-    harness.dispatch.roll.mockResolvedValue({ results: { result: { results: { result: 17, dice: [{ sides: 20, dice: 1, results: [14] }] } } } });
+    harness.dispatch.roll.mockResolvedValue({ messageId: 'original-roll-id', results: { result: { expression: '1d20+3', rollName: 'result', results: { result: 17, rolls: [{ sides: 20, dice: 1, results: [14] }] } } } });
     const result = await adapter.roll({ actor: '<actor>', callsign: '<callsign>', title: '<script>bad</script>', expression: '1d20+3', whisper: true });
     expect(harness.dispatch.roll).toHaveBeenLastCalledWith({ rolls: { result: '1d20+3' } });
     const post = harness.dispatch.post.mock.lastCall![0]; expect(post.options.whisper).toBe('gm'); expect(post.content).not.toContain('<script>');
+    expect(post.messageId).toBe('original-roll-id');
+    expect(harness.dispatch.roll).toHaveBeenCalledTimes(1);
+    expect(harness.dispatch.post).toHaveBeenCalledTimes(1);
     expect(post.content).toContain('&lt;actor&gt;');
     expect(post.content).toContain('<b>&lt;callsign&gt;</b>');
     expect(post.content).toContain('lancer-roll-banner');
@@ -39,13 +43,44 @@ describe('Beacon boundary (mock host, not live Roll20)', () => {
     expect(post.content).toContain('<strong>17</strong>');
     expect(post.content).toContain('<div class="lancer-roll-formula">1d20+3</div>');
     expect(post.content).toContain('lancer-roll--dark');
-    expect(post.content).not.toMatch(/sides|results|\[14\]/);
-    expect(result.detail).toBe('');
+    expect(post.content).not.toMatch(/"sides"|"results"/);
+    expect(post.content).toContain('aria-label="d20: 14"');
+    expect(post.content).toContain('Modifier +3');
+    expect(result.detail).toBe('+1d20: 14 · Modifier +3');
     expect(result.offline).toBe(false); expect(result.total).toBe(17);
     await adapter.roll({ actor: 'Pilot', title: 'Check', expression: '1d20+3', whisper: false, theme: 'light' });
     expect(harness.dispatch.post.mock.lastCall![0].content).toContain('lancer-roll--light');
     expect(harness.dispatch.post.mock.lastCall![0].content).toContain('<div class="lancer-roll-actor"><b>Pilot</b></div>');
     expect(harness.dispatch.post.mock.lastCall![0].options).toEqual({});
+    expect(harness.dispatch.post.mock.lastCall![0].messageId).toBe('original-roll-id');
+  });
+  it('preserves the host total when dice metadata is missing or disagrees', async () => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    harness.dispatch.roll.mockResolvedValue({ messageId: 'host-roll', results: { result: { results: { result: 18, rolls: [{ sides: 20, dice: 1, results: [14] }] } } } });
+    const request = { actor: 'Pilot', title: 'Check', expression: '1d20+3', whisper: false };
+    expect((await adapter.roll(request)).total).toBe(18);
+    expect(harness.dispatch.post.mock.lastCall![0].content).toContain('<strong>18</strong>');
+    harness.dispatch.roll.mockResolvedValue({ messageId: 'missing-faces', results: { result: { results: { result: 17 } } } });
+    expect((await adapter.roll(request)).detail).toContain('Individual dice unavailable');
+    expect(harness.dispatch.post.mock.lastCall![0].content).toContain('<strong>17</strong>');
+  });
+  it('does not post or reroll on invalid totals or message IDs', async () => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    for (const response of [null, { messageId: 'id', results: { result: { results: { result: Infinity } } } }, { results: { result: { results: { result: 14 } } } }, { messageId: ' ', results: { result: { results: { result: 14 } } } }]) {
+      harness.dispatch.roll.mockClear(); harness.dispatch.post.mockClear();
+      harness.dispatch.roll.mockResolvedValue(response);
+      await expect(adapter.roll({ actor: 'Pilot', title: 'Check', expression: '1d20', whisper: false })).rejects.toThrow(/Roll20 returned/);
+      expect(harness.dispatch.roll).toHaveBeenCalledTimes(1);
+      expect(harness.dispatch.post).not.toHaveBeenCalled();
+    }
+  });
+  it('does not reroll if posting the linked chat card fails', async () => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    harness.dispatch.roll.mockResolvedValue({ messageId: 'id', results: { result: { results: { result: 7 } } } });
+    harness.dispatch.post.mockRejectedValueOnce(new Error('Post failed'));
+    await expect(adapter.roll({ actor: 'NPC', title: 'Damage', expression: '7', whisper: true })).rejects.toThrow('Post failed');
+    expect(harness.dispatch.roll).toHaveBeenCalledTimes(1);
+    expect(harness.dispatch.post).toHaveBeenCalledTimes(1);
   });
   it('maps token HP to the selected mech and pilot_hp to the pilot', async () => {
     await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });

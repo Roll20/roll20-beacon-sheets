@@ -1,3 +1,4 @@
+import { normalizeCombat } from '../domain/combat';
 import { clone, record, type SheetDocument } from '../domain/types';
 import { parseJSON } from '../domain/packs';
 
@@ -9,7 +10,9 @@ export function decodeDocument(value: unknown): SheetDocument | null {
     if (!a.id || !d.state[a.id]?.resources || !d.state[a.id]?.items || !Array.isArray(a.equipment) || !Array.isArray(d.state[a.id].conditions)) throw new Error('Saved sheet is missing combat state.');
     for (const r of Object.values(d.state[a.id].resources) as any[]) if (!Number.isFinite(r.current) || (r.max !== undefined && !Number.isFinite(r.max))) throw new Error('Saved sheet has invalid resource values.');
   }
-  return clone(d);
+  const result = clone(d);
+  if (result.combatActions !== undefined) result.combatActions = normalizeCombat(result.combatActions);
+  return result;
 }
 
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }

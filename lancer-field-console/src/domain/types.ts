@@ -1,23 +1,31 @@
+import type { CombatTracker } from './combat';
 export type Json = Record<string, any>; // Untrusted upstream records are validated at the import boundary.
 export type Kind = 'pilot' | 'mech' | 'npc';
 export interface Issue { severity: 'error' | 'warning'; message: string; key?: string; choices?: string[] }
 export interface Pack { name: string; version: string; entries: { category: string; data: Json }[] }
+export interface EquipmentAction { name: string; activation: string; frequency: string; trigger: string; description: string }
+export interface RulesBadge { id: string; label: string; description: string }
 export interface Equipment {
   key: string; id: string; name: string; category: string; mount: string; description: string;
   tags: string[]; damage: { type: string; expression: string }[]; range: string;
   attackBonus?: number; accuracy: number; noAttack: boolean; limited?: number; loading: boolean;
   source: string; data: Json;
+  actions?: EquipmentAction[];
+  tagDetails?: RulesBadge[];
 }
 export interface Resource { current: number; max?: number }
 export interface ItemState { uses: number; loaded: boolean; destroyed: boolean }
 export interface PortraitCrop { source: string; zoom: number; x: number; y: number; fit?: boolean }
+export interface WeaponMount { id: string; label: string; equipmentKeys: string[] }
 export interface Actor {
   id: string; kind: Kind; name: string; subtitle: string; portrait: string;
   stats: Record<string, number>; statSource: string; equipment: Equipment[];
   initialResources: Record<string, Resource>; initialItems: Record<string, ItemState>;
   initialConditions: string[]; notes: string;
+  mounts?: WeaponMount[];
 }
 export interface SheetDocument {
+  combatActions?: CombatTracker;
   schemaVersion: 1; sourceId: string; importedAt: string; name: string; callsign: string;
   level: number; kind: 'pilot' | 'npc'; actors: Actor[];
   details: { name: string; value: string; description?: string }[];

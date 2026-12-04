@@ -24,6 +24,16 @@
     "example": "sheets/advanced-example-sheet",
     "sdk": "0.2.3"
   },
+  "tagGlossary": {
+    "repo": "https://github.com/massif-press/lancer-data",
+    "commit": "a928f093fe268a9f54b183ce3089f440a7084b84",
+    "path": "lib/tags.json",
+    "packageVersion": "4.0.12",
+    "license": "GPL-3.0-or-later",
+    "retrievedOn": "2026-12-03",
+    "changes": "JSON formatting only; runtime substitutions occur in the sheet.",
+    "mappingReference": "massif-press/compcon at f925a745f7b5e5f82e35a7bd809a830b2349a7be, src/classes/Tag.ts"
+  },
   "visualReference": "COMP/CON v3.0.10 public home and roster; isolated unsigned-in browser",
   "fixtures": "Synthetic native-v3-shaped exports. Optional private campaign LCP tests skip when the fixture is absent. A real pilot export was privately inspected during portrait troubleshooting and is not distributed.",
   "badge": {

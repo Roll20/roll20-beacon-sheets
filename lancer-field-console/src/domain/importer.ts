@@ -1,6 +1,9 @@
+import { normalizeCombat } from './combat';
 import { canonical, parseJSON } from './packs';
 import { calculateStats, combatData, numericStats } from './stats';
 import { resolvePortrait } from './portraits';
+import { readEquipmentActions } from './actions';
+import { rulesBadge, tagReference } from './tags';
 import { array, clone, number, record, text, tierValue, type Actor, type Equipment, type ImportOptions, type ImportResult, type Issue, type Json, type Pack, type SheetDocument } from './types';
 
 export function readCharacter(raw: string): Json {
@@ -40,7 +43,7 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
       if (!choice) issues.push({ severity: 'error', message: `Different definitions for ${label || id}. Choose a source.`, key, choices: unique.map(x => x.source) });
       else {
         selected = choice;
-        if (choice.source !== 'Export snapshot') changedDefinitions = true;
+        if (category !== 'tags' && choice.source !== 'Export snapshot') changedDefinitions = true;
       }
     }
     return clone(selected);
@@ -56,6 +59,15 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
     const profile = array(data.profiles)[number(save.selectedProfile)];
     const d = profile ? { ...data, ...profile, name: `${data.name} / ${profile.name}` } : data;
     const tags = array(save.customTags || d.tags).map(t => typeof t === 'string' ? t : `${text(t.name || t.id).replace(/^tg_/, '').replaceAll('_', ' ')}${t.val !== undefined ? ` ${tierValue(t.val, tier)}` : ''}`);
+    const tagDetails = array(save.customTags || d.tags).map(value => {
+      const ref = tagReference(value);
+      const inline = record(ref.data || ref);
+      const embedded = text(inline.description) ? { id: ref.id, name: inline.name, description: inline.description } : undefined;
+      const definition = embedded || index.has(`tags:${ref.id}`)
+        ? resolve('tags', { id: ref.id, ...(embedded ? { data: embedded } : {}) }, text(ref.name || ref.id)).data
+        : undefined;
+      return rulesBadge(ref, definition, tier);
+    });
     const limitTag = array(d.tags).find(t => t.id === 'tg_limited');
     const damage = array(d.damage).map(d => ({ type: text(save.customDamageType || d.type), expression: String(tierValue(d.val, tier) ?? '') + (d.bonus ? `+${tierValue(d.bonus, tier)}` : '') }));
     const descriptionParts: string[] = [];
@@ -69,15 +81,16 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
     append('', save.customEffect || d.effect || d.description || d.detail);
     append('Notes', save.note);
     for (const k of ['on_attack', 'on_hit', 'on_crit', 'on_miss']) append(k.replaceAll('_', ' ').toUpperCase(), d[k]);
-    for (const a of array(d.actions)) append(text(a.name), a);
+    const actions = readEquipmentActions(d);
     if (save.mod) {
       const mod = resolve('mods', save.mod);
       append(`Mod: ${text(mod.data.name)}`, mod.data);
       d.modData = mod.data;
+      actions.push(...readEquipmentActions(mod.data).map(a => ({ ...a, name: `Mod: ${text(mod.data.name)} / ${a.name}` })));
     }
     return {
       key: text(save.instanceId) || key, id: text(save.id || data.id), name: text(save.flavorName || d.name || data.id), category, mount,
-      description: descriptionParts.join('<br><br>'), tags, damage,
+      description: descriptionParts.join('<br><br>'), tags, tagDetails, damage, actions,
       range: array(save.customRange || d.range).map(r => `${r.type} ${tierValue(r.val, tier)}`).join(' · '),
       attackBonus: d.attack_bonus !== undefined ? number(tierValue(d.attack_bonus, tier)) : undefined,
       accuracy: number(tierValue(d.accuracy, tier)) + (tags.some(t => /^accurate\b/i.test(t)) ? 1 : 0) - (tags.some(t => /^inaccurate\b/i.test(t)) ? 1 : 0),
@@ -129,6 +142,7 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
         const item = equipment('talents', t, `talent:${i}`);
         item.mount = `Rank ${number(t.rank)}`;
         const ranks = array(item.data.ranks).slice(0, number(t.rank));
+        item.actions!.push(...ranks.flatMap((rank, n) => readEquipmentActions(rank).map(a => ({ ...a, name: `Rank ${n + 1} / ${a.name}` }))));
         item.description = ranks.map((r, n) => `<b>${n + 1} / ${text(r.name)}</b><br>${text(r.description || r.effect)}`).join('<br><br>');
         bonuses.push(item.data, ...ranks); rules.push(item);
       }
@@ -147,20 +161,48 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
         const mi: Equipment[] = [];
         for (const group of ['systems', 'integratedSystems']) array(loadout[group]).forEach((s, i) => mi.push(makeItem('systems', s, `${mech.id}:${loadout.id}:${group}:${i}`, 'Systems')));
         const mounts = [...array(loadout.mounts), ...array(loadout.bonus_mounts), ...['improved_armament', 'integratedWeapon', 'superheavy_mounting'].map(k => loadout[k]).filter(Boolean)];
+        // COMP/CON serializes these three placeholders even when the mech has
+        // not acquired them. Preserve occupied legacy entries, but only display
+        // empty special mounts when their enabling feature is present.
+        const coreIds = new Set(array(raw.core_bonuses).map(b => typeof b === 'string' ? b : text(b.id || b.data?.id)));
+        const fewerThanThreeMounts = array(loadout.mounts).length < 3;
+        const featureDefinitions = [...bonuses, frame.data, ...array(frame.data.traits), record(frame.data.core_system), ...mi.map(item => item.data)];
+        const specialMountEnabled = new Map([
+          [loadout.improved_armament, coreIds.has('cb_improved_armament') && fewerThanThreeMounts],
+          [loadout.integratedWeapon, coreIds.has('cb_integrated_weapon')],
+          [loadout.superheavy_mounting, fewerThanThreeMounts && (coreIds.has('cb_superheavy_mounting') || featureDefinitions.some(d => array(d.bonuses).some(b => b.id === 'superheavy_mounting')))],
+        ]);
         mounts.forEach((m, n) => array(m.bonus_effects).forEach((b, i) => {
           const item = equipment('core_bonuses', b, `mount:${n}:bonus:${i}`);
           item.mount = `${text(m.mount_type)} mount ${n + 1} bonus`;
           item.description += '<br><br>Apply this mount bonus using the roll modifiers when appropriate.';
           rules.push(item);
         }));
-        mounts.forEach((m, n) => [...array(m.slots), ...array(m.extra)].forEach((s, i) => { if (s.weapon?.id) mi.push(makeItem('weapons', s.weapon, `${mech.id}:${loadout.id}:mount:${n}:${i}`, `${text(m.mount_type)} mount ${n + 1}`)); }));
-        array(loadout.integratedMounts).forEach((m, i) => { if (m.weapon?.id) mi.push(makeItem('weapons', m.weapon, `${mech.id}:${loadout.id}:integrated:${i}`, 'Integrated')); });
+        const mountGroups: NonNullable<Actor['mounts']> = mounts.map((m, n) => {
+          const label = `${text(m.mount_type)} mount ${n + 1}`.trim();
+          const equipmentKeys: string[] = [];
+          [...array(m.slots), ...array(m.extra)].forEach((s, i) => {
+            if (!s.weapon?.id) return;
+            const item = makeItem('weapons', s.weapon, `${mech.id}:${loadout.id}:mount:${n}:${i}`, label);
+            mi.push(item); equipmentKeys.push(item.key);
+          });
+          return { id: `${mech.id}:${loadout.id}:mount:${n}`, label, equipmentKeys };
+        }).filter((group, n) => group.equipmentKeys.length > 0 || !specialMountEnabled.has(mounts[n]) || specialMountEnabled.get(mounts[n]));
+        array(loadout.integratedMounts).forEach((m, i) => {
+          const equipmentKeys: string[] = [];
+          if (m.weapon?.id) {
+            const item = makeItem('weapons', m.weapon, `${mech.id}:${loadout.id}:integrated:${i}`, 'Integrated');
+            mi.push(item); equipmentKeys.push(item.key);
+          }
+          mountGroups.push({ id: `${mech.id}:${loadout.id}:integrated:${i}`, label: `Integrated mount ${i + 1}`, equipmentKeys });
+        });
         const traits = array(frame.data.traits).map((t, i) => ({ id: `${frame.data.id}:trait:${i}`, ...t }));
         traits.forEach((t, i) => rules.push(equipment('traits', t, `frame:trait:${i}`)));
         const core = record(frame.data.core_system);
         if (Object.keys(core).length) rules.push(equipment('core_system', { id: `${frame.data.id}:core`, name: core.name || 'Core system', description: `${text(core.passive_name)}<br>${text(core.passive_effect)}<br><br><b>${text(core.active_name)}</b><br>${text(core.active_effect)}`, ...core }, 'frame:core'));
         const actor = makeActor('mech', mech, frame.data, mi, [...bonuses, ...traits, core], options.loadoutIndex === number(mech.active_loadout_index));
         actor.subtitle = `${text(frame.data.name)} · ${text(loadout.name)}`;
+        actor.mounts = mountGroups;
         actors.push(actor);
       }
     } else if (raw.npcType === 'unit') {
@@ -197,6 +239,7 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
 export function reimport(next: SheetDocument, previous: SheetDocument | null, reset = false): SheetDocument {
   const result = clone(next);
   if (!previous || reset || next.sourceId !== previous.sourceId) return result;
+  if (previous.combatActions) result.combatActions = normalizeCombat(previous.combatActions);
   for (const actor of result.actors) {
     const old = previous.state[actor.id];
     const state = result.state[actor.id];

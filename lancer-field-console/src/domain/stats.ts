@@ -42,7 +42,7 @@ export function calculateStats(kind: string, raw: Json, baseData: Json, pilot: J
   let base: Record<string, number>;
   if (kind === 'pilot') base = { hp: 6 + grit, armor: 0, speed: 4, evasion: 10, edef: 10, attackBonus: grit, techAttack: 0, grit, hull, agi, sys, eng, limitedBonus: Math.floor(eng / 2) };
   else if (kind === 'mech') base = { ...f, hp: number(f.hp) + grit + 2 * hull, armor: number(f.armor), speed: number(f.speed) + Math.floor(agi / 2), evasion: number(f.evasion) + agi, edef: number(f.edef) + sys, heatcap: number(f.heatcap ?? f.heat) + eng, repairCapacity: number(f.repairCapacity) + Math.floor(hull / 2), sp: number(f.sp) + grit + Math.floor(sys / 2), attackBonus: grit, techAttack: number(f.techAttack) + sys, saveTarget: number(f.saveTarget, 10) + grit, structure: number(f.structure, 4), stress: number(f.stress, 4), hull, agi, sys, eng, size: number(f.size, 1), limitedBonus: Math.floor(eng / 2) };
-  else base = { ...f, structure: number(f.structure, 1), stress: number(f.stress, 1), size: number(f.size, 1), attackBonus: number(f.attackBonus), techAttack: number(f.techAttack, number(f.sys)), limitedBonus: 0 };
+  else base = { ...f, activations: number(f.activations, 1), structure: number(f.structure, 1), stress: number(f.stress, 1), size: number(f.size, 1), attackBonus: number(f.attackBonus), techAttack: number(f.techAttack, number(f.sys)), limitedBonus: 0 };
   const snapshot = numericStats(record(record(combatData(raw).stats).max));
   if (snapshotAllowed && number(snapshot.hp) > 0) return { stats: { ...base, ...snapshot }, source: 'COMP/CON exported stat snapshot' };
   const stats = applyBonuses(base, content, kind, tier, issues);

@@ -1,22 +1,40 @@
 <script setup lang="ts">
 import DOMPurify from 'dompurify';
 import { computed } from 'vue';
-import type { Equipment, ItemState } from '../domain/types';
+import type { Equipment, EquipmentAction, ItemState } from '../domain/types';
+import { displayedActions } from '../domain/actions';
+import { actionBadge, displayedTags } from '../domain/tags';
+import RulesBadge from './RulesBadge.vue';
+import { equipmentClassification } from '../domain/equipment';
 const props = defineProps<{ item: Equipment; state?: ItemState; combat?: boolean; editable: boolean }>();
-const emit = defineEmits<{ attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: number | boolean] }>();
-const html = computed(() => DOMPurify.sanitize(props.item.description, { ALLOWED_TAGS: ['b', 'strong', 'i', 'em', 'br', 'p', 'ul', 'ol', 'li', 'span'], ALLOWED_ATTR: [] }));
+const emit = defineEmits<{ action: [item: Equipment, action: EquipmentAction, index: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: number | boolean] }>();
+const sanitize = (value: string) => DOMPurify.sanitize(value, { ALLOWED_TAGS: ['b', 'strong', 'i', 'em', 'br', 'p', 'ul', 'ol', 'li', 'span'], ALLOWED_ATTR: [] });
+const html = computed(() => sanitize(props.item.description));
+const actions = computed(() => displayedActions(props.item).map(action => ({ ...action, html: sanitize(action.description), triggerHtml: sanitize(action.trigger) })));
+const activations = computed(() => [...new Set(actions.value.map(a => a.activation).filter(Boolean))]);
+const tags = computed(() => displayedTags(props.item));
 const weapon = computed(() => ['weapons'].includes(props.item.category) || props.item.damage.length > 0 || props.item.attackBonus !== undefined || ['weapon', 'tech'].includes(String(props.item.data.type).toLowerCase()));
 </script>
 <template>
   <article class="equipment-card" :class="{ destroyed: state?.destroyed }">
-    <div class="card-kicker"><span>{{ item.mount || item.category.replaceAll('_', ' ') }}</span><span>{{ item.range }}</span></div>
+    <div class="card-kicker"><span class="equipment-classification">{{ equipmentClassification(item) }}</span><span>{{ item.range }}</span></div>
     <div class="equipment-title"><span class="equipment-symbol" aria-hidden="true">{{ weapon ? '⌖' : '▧' }}</span><h3>{{ item.name }}</h3></div>
-    <div v-if="item.tags.length" class="tags"><span v-for="tag in item.tags" :key="tag">{{ tag }}</span></div>
+    <div v-if="activations.length" class="tags action-types" aria-label="Action types"><RulesBadge v-for="activation in activations" :key="activation" :badge="actionBadge(activation)" /></div>
+    <div v-if="tags.length" class="tags"><RulesBadge v-for="(tag, index) in tags" :key="index" :badge="tag" /></div>
     <div v-if="weapon" class="weapon-actions">
       <button v-if="!item.noAttack" class="attack-button" :disabled="!editable || state?.destroyed" @click="emit('attack', item)">⌖ Attack</button>
       <button v-for="(damage, index) in item.damage" :key="index" :disabled="!editable || state?.destroyed" @click="emit('damage', item, index)">{{ damage.expression }} <span>{{ damage.type }}</span></button>
     </div>
     <details v-if="html" :open="!combat"><summary>Rules &amp; effects</summary><div class="rules-copy" v-html="html"></div></details>
+    <section v-if="actions.length" class="equipment-actions" aria-label="Actions and reactions">
+      <div v-for="(action, index) in actions" :key="index" class="equipment-action">
+        <div v-if="actions.length > 1 || action.name !== item.name" class="action-heading"><h4>{{ action.name }}</h4><RulesBadge v-if="action.activation" :badge="actionBadge(action.activation)" /></div>
+        <button v-if="combat && action.activation.toLowerCase() !== 'passive'" class="use-feature" :disabled="!editable" @click="emit('action', item, action, index)">Use {{ action.name || item.name }}</button>
+        <p v-if="action.frequency" class="action-frequency"><b>Frequency:</b> {{ action.frequency }}</p>
+        <div v-if="action.triggerHtml" class="action-trigger"><b>Trigger:</b> <span v-html="action.triggerHtml"></span></div>
+        <details v-if="action.html" :open="!combat"><summary>Effect</summary><div class="rules-copy" v-html="action.html"></div></details>
+      </div>
+    </section>
     <div v-if="combat && state" class="item-trackers">
       <label v-if="item.limited">Uses spent <input type="number" min="0" :aria-label="`${item.name} uses spent`" :value="state.uses" :disabled="!editable" @change="emit('update', item.key, 'uses', Number(($event.target as HTMLInputElement).value))"> / {{ item.limited }}</label>
       <label v-if="item.loading"><input type="checkbox" :checked="state.loaded" :disabled="!editable" @change="emit('update', item.key, 'loaded', ($event.target as HTMLInputElement).checked)"> Loaded</label>
@@ -26,3 +44,13 @@ const weapon = computed(() => ['weapons'].includes(props.item.category) || props
     <p v-if="combat && state && item.limited && state.uses >= item.limited" class="inline-warning">No limited uses remaining.</p>
   </article>
 </template>
+
+<style scoped>
+.equipment-actions { margin-top: 12px; }
+.equipment-action { border-top: 1px solid var(--line); padding: 12px 0 0; margin-top: 12px; overflow-wrap: anywhere; }
+.action-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.action-heading h4 { margin: 0; font-size: 14px; }
+.action-type { font: 600 12px var(--mono); }
+.action-frequency, .action-trigger { margin: 8px 0; font-size: 12px; line-height: 1.6; }
+.equipment-action details { margin-top: 8px; }
+</style>

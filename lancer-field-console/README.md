@@ -27,7 +27,31 @@ Development mode is offline: roll results are labeled previews and character dat
 
 Each Roll20 character holds one pilot and its selected mech, or one standard NPC. Create separate Roll20 character entries for independent NPC copies. Building characters, changing licenses, and changing NPC tiers remains in COMP/CON; import the updated export afterward.
 
+Equipment cards show exported classifications such as **System**, **Reaction**, **Main Rifle**, and **Heavy Launcher**. Player-mech weapons are grouped under their assigned mounts, with systems below; a Main Rifle can therefore appear under a Flex mount. NPC weapon classifications do not imply player-mech mount assignments. Empty recorded mounts say **No weapon installed**; this is not a calculation of spare slot capacity. Inactive special-mount placeholders exported by COMP/CON are omitted when empty. Older saves can group occupied mounts from their existing labels; reimport to recover empty/acquired special mounts, leaving resource reset unchecked. Mount groups are display-only and do not change item trackers or roll behavior.
+
+Click or tap a section heading to collapse or expand it; keyboard users can focus the heading and press Enter or Space. Sections start expanded and remember your choices in this browser separately for each imported character, pilot/mech, and Character/Combat view. Individual mounts stay open inside **Weapons & Mounts**. Collapsing preserves notes and tracked state, and works on read-only sheets. Layout preferences are not shared with other players or included in backups; clearing browser storage resets them. No character reimport is required.
+
 The **Character** and **Combat** views share the same data. Attacks, checks, saves and damage never spend resources or apply effects automatically. Accuracy and difficulty cancel before rolling the highest remaining d6. Critical damage doubles damage dice and keeps the original number; flat damage remains unchanged. Overkill rerolls 1s; any resulting heat must be tracked manually. Situational weapon effects and bonus damage require manual adjudication.
+
+### Combat action console
+
+The **Combat** tab has a collapsible action console below statistics and roll modifiers. Quick actions spend one slot; full actions spend two. Repeat actions, spent budgets, known timing restrictions and weapon-selection problems produce warnings without blocking play. Player pilots and their selected mech share one action pool. NPCs have their own pool and use the imported activation allowance, with separate NPC action and tech options and no automatic player mount follow-ups.
+
+Click **Boost** or another simple action to record it. **Skirmish**, **Barrage**, **Fight**, **Overwatch**, and tech actions open a selector. Choose primary weapons and any player-mech auxiliary follow-up, then begin the action. Clicking a weapon card's **Attack** also opens this flow; when that weapon already belongs to the active action, it rolls directly. Attack and damage rolls inside the recorded action do not spend additional slots, including repeated rolls for area attacks. Failed rolls/posts do not automatically refund actions or reroll. Imported feature **Use** buttons use their exported activation timing; missing or unusual timing can be adjusted explicitly.
+
+Use **Free · feature / ruling** for granted actions such as an extra Boost. Requirements and conditional talents/LCP effects are not inferred from prose. **Overcharge** grants one free quick action and displays the heat step from the existing resource tracker; apply heat and advance that tracker manually. Limited uses, loading, damage, target conditions, Stabilize effects, and Recharge remain manual. NPCs receive no default Brace or Overcharge buttons; a feature that grants an exception can be recorded through its imported action or an explicit cost override.
+
+**Start next turn/activation** refreshes the action pool and individual reaction uses. **Other character's turn** refreshes only the per-turn reaction allowance; it does not restore spent Overwatch uses. **Next round + start turn** also advances the local round and resets the activation count. These controls do not synchronize with Roll20's turn order. Brace carries its next-turn action restriction; Prepare holds the selected quick action until triggered, dropped, or the next own turn. Special timing exceptions remain subject to table adjudication.
+
+Tracking is saved with the Roll20 character and included in sheet backups. Matching reimports preserve it; replacing the character or explicitly resetting imported state clears it. **Undo** restores recent action-tracker changes in the current console session without reversing chat messages or resource edits; it becomes unavailable after another client's tracking update. Existing saves work without reimport. If an old NPC save lacks an accurate activation count, reimport its current COMP/CON export or correct **activations** under Import Details.
+
+Run `node scripts/combat-smoke.mjs` for the isolated player/NPC browser checks. Set `UPDATE_PREVIEW=1` only when intentionally regenerating the published screenshot with `scripts/smoke.mjs`.
+
+Field Console chat cards retain the original Beacon roll's message ID so Roll20 can associate its 3D dice with the card. Enable **3D Dice** in Roll20's settings, and optionally **Automatically Roll 3D Dice**. Standard d20/d6 rolls are supported by Roll20's visual dice; a native d3 animation is not expected. Cards show individual reported faces as chips, signed modifiers, and discarded keep-highest dice when the returned group is complete. Missing or ambiguous dice data is labeled; the sheet never invents missing faces or reroll history. Roll20's returned total remains authoritative. These changes require no character reimport. Live animation and multiplayer visibility still need sandbox verification.
+
+Imported equipment and NPC features show action-type badges, including **Reaction**, **Quick Action**, **Full Action**, and **Protocol**, when their definitions provide timing. Each action keeps its own trigger, frequency, and effect; triggers and frequencies stay visible in Combat view. Reaction limits and effects remain manual. Older sheet saves can recover timing from retained definitions; reimport to populate the full action sections, leaving resource reset unchecked to preserve tracked state.
+
+Hover or focus an equipment/action badge to read its rules. Click or tap to keep the tooltip open; tap again, click outside, or press Escape to dismiss it. Tooltips work in both views and themes, including read-only sheets. Core tag descriptions are bundled locally; imported embedded/LCP descriptions take precedence, and conflicting imported definitions require a source choice. Unknown tags remain visible with a missing-description message. Older saves support recognized core tags immediately; reimport with the relevant LCP for custom descriptions. Tooltips explain rules without applying their effects.
 
 Use **Save sheet backup** to export a Field Console backup including combat state. Restore it under **Import character → Restore a Field Console backup**. This is a sheet backup, not a COMP/CON export.
 
@@ -79,6 +103,10 @@ npm run build
 # Starts and closes its own temporary development server:
 npm run test:ui
 node scripts/portrait-smoke.mjs
+node scripts/action-smoke.mjs
+node scripts/tooltip-smoke.mjs
+node scripts/chat-smoke.mjs
+node scripts/equipment-smoke.mjs
 node scripts/check-release.mjs
 ```
 

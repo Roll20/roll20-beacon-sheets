@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, nextTick } from 'vue';
 import EquipmentCard from './components/EquipmentCard.vue';
+import EquipmentLoadout from './components/EquipmentLoadout.vue';
+import CombatConsole from './components/CombatConsole.vue';
+import type { CombatTracker } from './domain/combat';
+import type { EquipmentAction } from './domain/types';
+import CollapsibleSection from './components/CollapsibleSection.vue';
+import type { SectionScope } from './components/sectionPreferences';
 import PortraitEditor from './components/PortraitEditor.vue';
 import Credits from './components/Credits.vue';
 import { readCharacter, importCharacter, reimport } from './domain/importer';
@@ -13,6 +19,7 @@ import { connectBeacon } from './adapters/beacon';
 import { pilotExample, npcExample } from './data/examples';
 
 const offline = __OFFLINE__;
+const combatConsole = ref<InstanceType<typeof CombatConsole>>();
 const theme = ref('dark');
 const document = ref<SheetDocument | null>(null), actorId = ref(''), view = ref('Character');
 const editable = ref(offline), gm = ref(offline), ready = ref(offline);
@@ -27,6 +34,7 @@ let host: Awaited<ReturnType<typeof connectBeacon>> | undefined;
 let saving: Promise<void> = Promise.resolve();
 let saveCounter = 0;
 const actor = computed(() => document.value?.actors.find(a => a.id === actorId.value) || document.value?.actors.at(-1));
+const sectionScope = computed<SectionScope>(() => [document.value?.sourceId || '', actor.value?.id || '', view.value]);
 const combat = computed(() => actor.value ? document.value?.state[actor.value.id] : undefined);
 const preview = computed(() => backup.value ? { document: backup.value, issues: [] } : raw.value ? importCharacter(raw.value, packs.value, { mechIndex: mechIndex.value, loadoutIndex: loadoutIndex.value, choices: choices.value }) : null);
 const warnings = computed(() => preview.value?.issues.filter(i => i.severity === 'warning') || []);
@@ -135,6 +143,15 @@ async function roll(title: string, expression: string) {
 function check(title: string, bonus: number, inherent = 0) {
   try { void roll(title, checkExpression(bonus + number(modifier.value), number(accuracy.value) + inherent, number(difficulty.value))); } catch (e) { report(e); }
 }
+function updateCombatActions(state: CombatTracker) { if (!editable.value || !document.value) return; document.value.combatActions = state; save(); }
+async function chooseAttack(item: Equipment) {
+  if (!editable.value || rolling.value) return;
+  view.value = 'Combat'; await nextTick(); combatConsole.value?.selectAttack(item);
+}
+async function chooseFeature(item: Equipment, action: EquipmentAction, index: number) {
+  if (!editable.value || rolling.value) return;
+  view.value = 'Combat'; await nextTick(); combatConsole.value?.selectFeature(item, action, index);
+}
 function attack(item: Equipment) {
   const base = actor.value!.kind === 'npc' ? (item.attackBonus || 0) + (actor.value!.stats.attackBonus || 0) : item.attackBonus ?? actor.value!.stats.attackBonus ?? 0;
   check(item.name, base, item.accuracy);
@@ -190,20 +207,24 @@ function correctStat(key: string, event: Event) {
         <template v-if="view !== 'Import details'">
           <section class="stats-grid" aria-label="Statistics"><div v-for="key in statList" :key="key" class="stat-cell"><span>{{ statLabels[key] || key }}</span><strong>{{ actor.stats[key] }}</strong></div></section>
           <div class="roll-controls"><label>Accuracy <input v-model.number="accuracy" type="number" min="0" max="20"></label><label>Difficulty <input v-model.number="difficulty" type="number" min="0" max="20"></label><label>Modifier <input v-model.number="modifier" type="number" min="-100" max="100"></label><label><input v-model="critical" type="checkbox"> Critical damage</label><label><input v-model="overkill" type="checkbox"> Overkill</label><label v-if="document.kind === 'npc' || gm"><input v-model="whisper" type="checkbox"> Whisper GM</label></div>
-          <p class="control-hint">Apply situational bonuses and effects manually. Attack and damage buttons do not spend resources.</p>
+          <p class="control-hint">Apply situational bonuses and effects manually. Guided actions track action costs; damage and resource changes remain manual.</p>
 
-          <section v-if="view === 'Combat'" class="combat-panel">
-            <div class="section-heading"><h3>COMBAT STATE</h3><span>MANUAL TRACKING</span></div>
+          <CombatConsole v-if="view === 'Combat'" ref="combatConsole" :scope="sectionScope" :actor="actor" :document="document" :items="combat.items" :conditions="combat.conditions" :editable="editable && !rolling" @change="updateCombatActions" @attack="attack" @damage="damage" @check="check" />
+
+          <div v-if="view === 'Combat'" class="combat-panel">
+            <CollapsibleSection :scope="sectionScope" section-id="combat-state" title="COMBAT STATE" meta="MANUAL TRACKING">
             <div class="resource-grid"><div v-for="(r, key) in combat.resources" :key="key" class="resource" :class="{ danger: (key === 'heat' && r.current >= (r.max || Infinity)) || (key === 'hp' && r.current === 0) }"><label :for="`res-${key}`">{{ statLabels[key] || key }}</label><div class="resource-input"><button :disabled="!editable" :aria-label="`Decrease ${statLabels[key] || key}`" @click="resource(key, r.current - 1)">−</button><input :id="`res-${key}`" type="number" min="0" :value="r.current" :disabled="!editable" @change="resource(key, Number(($event.target as HTMLInputElement).value))"><button :disabled="!editable" :aria-label="`Increase ${statLabels[key] || key}`" @click="resource(key, r.current + 1)">+</button></div><span v-if="r.max !== undefined">/ {{ r.max }} {{ key === 'heat' ? 'CAPACITY' : 'MAX' }}</span><span v-else>TRACKED</span></div></div>
-            <div class="section-heading"><h3>CONDITIONS &amp; STATUS</h3></div><div class="conditions"><button v-for="c in [...new Set([...conditionOptions, ...combat.conditions])]" :key="c" :class="{ applied: combat.conditions.includes(c) }" :disabled="!editable" @click="condition(c)">{{ c }}</button></div><form class="custom-condition" @submit.prevent="condition(newCondition)"><input v-model="newCondition" aria-label="Custom condition" placeholder="Add a custom condition" maxlength="80"><button :disabled="!editable || !newCondition.trim()">Add</button></form>
-          </section>
+            </CollapsibleSection>
+            <CollapsibleSection :scope="sectionScope" section-id="conditions" title="CONDITIONS &amp; STATUS"><div class="conditions"><button v-for="c in [...new Set([...conditionOptions, ...combat.conditions])]" :key="c" :class="{ applied: combat.conditions.includes(c) }" :disabled="!editable" @click="condition(c)">{{ c }}</button></div><form class="custom-condition" @submit.prevent="condition(newCondition)"><input v-model="newCondition" aria-label="Custom condition" placeholder="Add a custom condition" maxlength="80"><button :disabled="!editable || !newCondition.trim()">Add</button></form>
+            </CollapsibleSection>
+          </div>
 
-          <section class="checks-section"><div class="section-heading"><h3>{{ actor.kind === 'pilot' ? 'PILOT CHECKS' : 'MECH SKILLS & SAVES' }}</h3><span>ROLL D20</span></div><div v-if="actor.kind === 'pilot'" class="check-grid"><button v-for="t in document.triggers" :key="t.name" :disabled="!editable || rolling" :title="t.description" @click="check(t.name, t.bonus)">{{ t.name }} <b>+{{ t.bonus }}</b></button></div><div v-else class="check-grid"><div v-for="k in ['hull', 'agi', 'sys', 'eng']" :key="k" class="hase"><span>{{ statLabels[k] }}</span><strong>{{ actor.stats[k] >= 0 ? '+' : '' }}{{ actor.stats[k] || 0 }}</strong><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} check`, actor.stats[k] || 0)">Check</button><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} save`, actor.stats[k] || 0)">Save</button></div></div><button v-if="actor.kind !== 'pilot'" class="tech-button" :disabled="!editable || rolling" @click="check('Tech attack', actor.stats.techAttack || 0)">⌘ Tech attack +{{ actor.stats.techAttack || 0 }}</button></section>
+          <CollapsibleSection :scope="sectionScope" section-id="checks" class="checks-section" :title="actor.kind === 'pilot' ? 'PILOT CHECKS' : 'MECH SKILLS & SAVES'" meta="ROLL D20"><div v-if="actor.kind === 'pilot'" class="check-grid"><button v-for="t in document.triggers" :key="t.name" :disabled="!editable || rolling" :title="t.description" @click="check(t.name, t.bonus)">{{ t.name }} <b>+{{ t.bonus }}</b></button></div><div v-else class="check-grid"><div v-for="k in ['hull', 'agi', 'sys', 'eng']" :key="k" class="hase"><span>{{ statLabels[k] }}</span><strong>{{ actor.stats[k] >= 0 ? '+' : '' }}{{ actor.stats[k] || 0 }}</strong><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} check`, actor.stats[k] || 0)">Check</button><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} save`, actor.stats[k] || 0)">Save</button></div></div><button v-if="actor.kind !== 'pilot'" class="tech-button" :disabled="!editable || rolling" @click="check('Tech attack', actor.stats.techAttack || 0)">⌘ Tech attack +{{ actor.stats.techAttack || 0 }}</button></CollapsibleSection>
 
-          <section><div class="section-heading"><h3>{{ actor.kind === 'npc' ? 'FEATURES & ARMAMENT' : 'EQUIPMENT & LOADOUT' }}</h3><span>{{ String(actor.equipment.length).padStart(2, '0') }} ITEMS</span></div><div class="equipment-grid"><EquipmentCard v-for="item in actor.equipment" :key="item.key" :item="item" :state="combat.items[item.key]" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="attack" @damage="damage" @update="itemState" /></div><p v-if="!actor.equipment.length" class="empty-note">No equipment in this loadout.</p></section>
-          <section v-if="document.rules.length"><div class="section-heading"><h3>TALENTS, TRAITS &amp; CORE SYSTEMS</h3></div><div class="equipment-grid"><EquipmentCard v-for="item in document.rules" :key="item.key" :item="item" :combat="view === 'Combat'" :editable="false" /></div></section>
-          <section class="notes"><div class="section-heading"><h3>FIELD NOTES</h3></div><textarea v-model="combat.notes" :disabled="!editable" aria-label="Field notes" placeholder="Objectives, reminders, and the things worth remembering…" @change="save"></textarea></section>
-          <section v-if="rolls.length" class="roll-history" aria-live="polite"><div class="section-heading"><h3>{{ offline ? 'PREVIEW ROLLS' : 'RECENT ROLLS' }}</h3><span>{{ offline ? 'NOT SENT TO ROLL20' : 'POSTED TO CHAT' }}</span></div><div v-for="(r, i) in rolls" :key="i" class="roll-result"><div><b>{{ r.title }}</b><small>{{ r.actor }} · {{ r.expression }}{{ r.whisper ? ' · GM' : '' }}</small><small>{{ r.detail }}</small></div><strong>{{ r.total }}</strong></div></section>
+          <EquipmentLoadout :scope="sectionScope" :actor="actor" :items="combat.items" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="itemState" />
+          <CollapsibleSection v-if="document.rules.length" :scope="sectionScope" section-id="rules" title="TALENTS, TRAITS &amp; CORE SYSTEMS"><div class="equipment-grid"><EquipmentCard v-for="item in document.rules" :key="item.key" :item="item" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" /></div></CollapsibleSection>
+          <CollapsibleSection :scope="sectionScope" section-id="notes" class="notes" title="FIELD NOTES"><textarea v-model="combat.notes" :disabled="!editable" aria-label="Field notes" placeholder="Objectives, reminders, and the things worth remembering…" @change="save"></textarea></CollapsibleSection>
+          <CollapsibleSection v-if="rolls.length" :scope="sectionScope" section-id="rolls" class="roll-history" aria-live="polite" :title="offline ? 'PREVIEW ROLLS' : 'RECENT ROLLS'" :meta="offline ? 'NOT SENT TO ROLL20' : 'POSTED TO CHAT'"><div v-for="(r, i) in rolls" :key="i" class="roll-result"><div><b>{{ r.title }}</b><small>{{ r.actor }} · {{ r.expression }}{{ r.whisper ? ' · GM' : '' }}</small><small>{{ r.detail }}</small></div><strong>{{ r.total }}</strong></div></CollapsibleSection>
         </template>
 
         <section v-else class="import-details"><h3>IMPORT RECORD</h3><p>{{ actor.statSource }}</p><p>{{ document.importedAt }}</p><div v-if="document.warnings.length" class="warning-box"><p v-for="w in document.warnings" :key="w">{{ w }}</p></div><h3>CONTENT PACKS</h3><p v-if="!document.packs.length">Resolved from the character export.</p><p v-for="p in document.packs" :key="p.name">{{ p.name }} · {{ p.version }}</p><details><summary>Correct statistics manually</summary><p>Use this for custom rules the importer cannot calculate. Reimporting replaces these corrections.</p><div class="correction-grid"><label v-for="(value, key) in actor.stats" :key="key">{{ statLabels[key] || key }}<input type="number" :value="value" :disabled="!editable" @change="correctStat(key, $event)"></label></div></details><p class="control-hint">This sheet is a play surface. Build and level characters in COMP/CON, then import again.</p></section>
