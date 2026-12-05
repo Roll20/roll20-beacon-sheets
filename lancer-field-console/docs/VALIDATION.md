@@ -3,7 +3,7 @@
 ## Clean release checkout
 
 - Node 24; locked installation uses `npm ci --ignore-scripts`, matching the upstream deployment workflow.
-- Unit tests: **85 passed, 1 skipped**. The skipped test requires a private campaign LCP that is deliberately absent from this source submission.
+- Unit tests: **92 passed, 1 skipped**. The skipped test requires a private campaign LCP that is deliberately absent from this source submission.
 - TypeScript and the minified production build passed (`npm run build`).
 - Browser smoke tests passed at desktop and 390px widths: pilot/NPC imports, rolls, reload persistence, reimport preservation, replacement confirmation, malformed JSON, backup restore, theme changes and Escape handling. The optional private LCP browser check is skipped.
 - Portrait browser tests passed: zoom in/out, dragging, save/cancel, per-actor persistence, reset, full-image fit after reload and resize, mobile layout and light theme.
@@ -20,6 +20,8 @@
 The message-ID fix follows the Beacon community repository's [Cypher post implementation](https://github.com/Roll20/roll20-beacon-sheets/blob/7550998d0eda6515b96e3d63fe6670d5e52596c8/cypher2/src/utility/post.js) and [Devil's Dandy Dogs 24 November 2026 fix](https://github.com/Roll20/roll20-beacon-sheets/blob/7550998d0eda6515b96e3d63fe6670d5e52596c8/devils-dandy-dogs/changelog.txt).
 
 The 5 December update also verifies delayed info-icon tooltips for actions, reactions and conditions; pilot/NPC rule variants; custom-condition fallback; and reading rules without spending actions or toggling conditions. Combat checks cover green selection highlights and scrolling to choices, the independent right-aligned Start control, persistent yellow started state, visible footer controls, blue reactions/red Overcharge, and removal of running turn/round/activation totals while preserving legacy saves and Brace timing. Browser coverage includes keyboard/touch, read-only controls, both themes and mobile widths. These are local automated checks; live Roll20 multiplayer verification remains pending.
+
+Manual use trackers (5 December): unit coverage includes explicit frequency parsing, tiered NPC Limited capacities, imported spent counts, separate charge/frequency pools, inherited shared frequencies, stable action keys, legacy saves, backup/reimport/reset handling and malformed counts. `node scripts/uses-smoke.mjs` verifies pilot/mech/NPC and shared rule cards, keyboard controls, reload persistence, manual restoration, unchanged boxes across turn/activation controls, read-only access, and 390px light/dark layouts. Equipment, section, and import smoke regressions were rerun with checkbox controls. Build and release packaging checks passed. Live Roll20 cross-client behavior remains unverified for these controls; they use the existing character-document save path.
 
 ## Dependencies and notices
 

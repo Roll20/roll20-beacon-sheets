@@ -240,6 +240,7 @@ export function reimport(next: SheetDocument, previous: SheetDocument | null, re
   const result = clone(next);
   if (!previous || reset || next.sourceId !== previous.sourceId) return result;
   if (previous.combatActions) result.combatActions = normalizeCombat(previous.combatActions);
+  if (previous.ruleItems) result.ruleItems = Object.fromEntries(result.rules.filter(item => previous.ruleItems?.[item.key]).map(item => [item.key, clone(previous.ruleItems![item.key])]));
   for (const actor of result.actors) {
     const old = previous.state[actor.id];
     const state = result.state[actor.id];

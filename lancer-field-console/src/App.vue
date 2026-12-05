@@ -15,6 +15,7 @@ import { readCharacter, importCharacter, reimport } from './domain/importer';
 import { readPack } from './domain/packs';
 import { clone, number, type Equipment, type ItemState, type Json, type Pack, type SheetDocument, type PortraitCrop } from './domain/types';
 import { normalizePortraitCrop } from './domain/portraits';
+import { normalizeFrequencyUses } from './domain/uses';
 import { checkExpression, damageExpression, previewRoll, type RollRequest, type RollResult } from './domain/rolls';
 import { OfflineStorage, decodeDocument } from './adapters/storage';
 import { connectBeacon } from './adapters/beacon';
@@ -122,10 +123,13 @@ function savePortrait(crop: PortraitCrop) {
   if (!actor.value || !combat.value || !editable.value || crop.source !== actor.value.portrait) return;
   combat.value.portraitCrop = normalizePortraitCrop(crop, actor.value.portrait); save();
 }
-function itemState(key: string, field: keyof ItemState, value: number | boolean) {
-  if (!combat.value || !editable.value) return;
-  if (field === 'uses') { if (!Number.isFinite(value)) return; combat.value.items[key].uses = Math.max(0, Math.trunc(value as number)); }
-  else combat.value.items[key][field] = Boolean(value);
+function itemState(key: string, field: keyof ItemState, value: ItemState[keyof ItemState], rule = false) {
+  if (!combat.value || !document.value || !editable.value) return;
+  const items = rule ? (document.value.ruleItems ??= {}) : combat.value.items;
+  const state = items[key] ??= { uses: 0, loaded: true, destroyed: false };
+  if (field === 'uses') { if (typeof value !== 'number' || !Number.isFinite(value)) return; state.uses = Math.max(0, Math.trunc(value)); }
+  else if (field === 'frequencyUses') state.frequencyUses = normalizeFrequencyUses(value);
+  else state[field] = Boolean(value);
   save();
 }
 function condition(name: string) {
@@ -223,7 +227,7 @@ function correctStat(key: string, event: Event) {
           <CollapsibleSection :scope="sectionScope" section-id="checks" class="checks-section" :title="actor.kind === 'pilot' ? 'PILOT CHECKS' : 'MECH SKILLS & SAVES'" meta="ROLL D20"><div v-if="actor.kind === 'pilot'" class="check-grid"><button v-for="t in document.triggers" :key="t.name" :disabled="!editable || rolling" :title="t.description" @click="check(t.name, t.bonus)">{{ t.name }} <b>+{{ t.bonus }}</b></button></div><div v-else class="check-grid"><div v-for="k in ['hull', 'agi', 'sys', 'eng']" :key="k" class="hase"><span>{{ statLabels[k] }}</span><strong>{{ actor.stats[k] >= 0 ? '+' : '' }}{{ actor.stats[k] || 0 }}</strong><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} check`, actor.stats[k] || 0)">Check</button><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} save`, actor.stats[k] || 0)">Save</button></div></div><button v-if="actor.kind !== 'pilot'" class="tech-button" :disabled="!editable || rolling" @click="check('Tech attack', actor.stats.techAttack || 0)">⌘ Tech attack +{{ actor.stats.techAttack || 0 }}</button></CollapsibleSection>
 
           <EquipmentLoadout :scope="sectionScope" :actor="actor" :items="combat.items" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="itemState" />
-          <CollapsibleSection v-if="document.rules.length" :scope="sectionScope" section-id="rules" title="TALENTS, TRAITS &amp; CORE SYSTEMS"><div class="equipment-grid"><EquipmentCard v-for="item in document.rules" :key="item.key" :item="item" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" /></div></CollapsibleSection>
+          <CollapsibleSection v-if="document.rules.length" :scope="sectionScope" section-id="rules" title="TALENTS, TRAITS &amp; CORE SYSTEMS"><div class="equipment-grid"><EquipmentCard v-for="item in document.rules" :key="item.key" :item="item" :state="document.ruleItems?.[item.key]" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="(key, field, value) => itemState(key, field, value, true)" /></div></CollapsibleSection>
           <CollapsibleSection :scope="sectionScope" section-id="notes" class="notes" title="FIELD NOTES"><textarea v-model="combat.notes" :disabled="!editable" aria-label="Field notes" placeholder="Objectives, reminders, and the things worth remembering…" @change="save"></textarea></CollapsibleSection>
           <CollapsibleSection v-if="rolls.length" :scope="sectionScope" section-id="rolls" class="roll-history" aria-live="polite" :title="offline ? 'PREVIEW ROLLS' : 'RECENT ROLLS'" :meta="offline ? 'NOT SENT TO ROLL20' : 'POSTED TO CHAT'"><div v-for="(r, i) in rolls" :key="i" class="roll-result"><div><b>{{ r.title }}</b><small>{{ r.actor }} · {{ r.expression }}{{ r.whisper ? ' · GM' : '' }}</small><small>{{ r.detail }}</small></div><strong>{{ r.total }}</strong></div></CollapsibleSection>
         </template>

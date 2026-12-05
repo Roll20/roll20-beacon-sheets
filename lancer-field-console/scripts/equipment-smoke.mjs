@@ -51,12 +51,12 @@ try {
   await expect(page.locator('.roll-history .roll-result')).toHaveCount(2);
   await card('Assault Rifle').getByLabel('Destroyed', { exact: true }).check();
   await expect(card('Assault Rifle').getByRole('button', { name: '⌖ Attack', exact: true })).toBeDisabled();
-  await page.getByLabel('Survey shield [demo] uses spent', { exact: true }).fill('2');
-  await page.getByLabel('Survey shield [demo] uses spent', { exact: true }).blur();
+  await page.getByLabel('Survey shield [demo] Limited use 2 spent', { exact: true }).check();
+  await page.getByLabel('Survey shield [demo] Limited use 2 spent', { exact: true }).blur();
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Combat', exact: true }).click();
   await expect(card('Assault Rifle').getByLabel('Destroyed', { exact: true })).toBeChecked();
-  await expect(page.getByLabel('Survey shield [demo] uses spent', { exact: true })).toHaveValue('2');
+  await expect(page.getByLabel('Survey shield [demo] Limited use 2 spent', { exact: true })).toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

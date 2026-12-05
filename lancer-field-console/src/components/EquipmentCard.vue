@@ -6,8 +6,15 @@ import { displayedActions } from '../domain/actions';
 import { actionBadge, displayedTags } from '../domain/tags';
 import RulesBadge from './RulesBadge.vue';
 import { equipmentClassification } from '../domain/equipment';
+import { equipmentUsePools, spentUses, normalizeFrequencyUses } from '../domain/uses';
+import UseCheckboxes from './UseCheckboxes.vue';
 const props = defineProps<{ item: Equipment; state?: ItemState; combat?: boolean; editable: boolean }>();
-const emit = defineEmits<{ action: [item: Equipment, action: EquipmentAction, index: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: number | boolean] }>();
+const emit = defineEmits<{ action: [item: Equipment, action: EquipmentAction, index: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: ItemState[keyof ItemState]] }>();
+const usePools = computed(() => equipmentUsePools(props.item));
+function updateUses(pool: string, value: number) {
+  if (pool === 'limited') emit('update', props.item.key, 'uses', value);
+  else emit('update', props.item.key, 'frequencyUses', { ...normalizeFrequencyUses(props.state?.frequencyUses), [pool]: value });
+}
 const sanitize = (value: string) => DOMPurify.sanitize(value, { ALLOWED_TAGS: ['b', 'strong', 'i', 'em', 'br', 'p', 'ul', 'ol', 'li', 'span'], ALLOWED_ATTR: [] });
 const html = computed(() => sanitize(props.item.description));
 const actions = computed(() => displayedActions(props.item).map(action => ({ ...action, html: sanitize(action.description), triggerHtml: sanitize(action.trigger) })));
@@ -35,13 +42,15 @@ const weapon = computed(() => ['weapons'].includes(props.item.category) || props
         <details v-if="action.html" :open="!combat"><summary>Effect</summary><div class="rules-copy" v-html="action.html"></div></details>
       </div>
     </section>
+    <div v-if="usePools.length" class="uses-trackers" aria-label="Uses spent">
+      <UseCheckboxes v-for="pool in usePools" :key="pool.key" :name="item.name" :pool="pool" :spent="spentUses(state, pool)" :editable="editable" @change="updateUses(pool.key, $event)" />
+      <p class="uses-help">Checked = spent. Uncheck when refreshed.</p>
+    </div>
     <div v-if="combat && state" class="item-trackers">
-      <label v-if="item.limited">Uses spent <input type="number" min="0" :aria-label="`${item.name} uses spent`" :value="state.uses" :disabled="!editable" @change="emit('update', item.key, 'uses', Number(($event.target as HTMLInputElement).value))"> / {{ item.limited }}</label>
       <label v-if="item.loading"><input type="checkbox" :checked="state.loaded" :disabled="!editable" @change="emit('update', item.key, 'loaded', ($event.target as HTMLInputElement).checked)"> Loaded</label>
       <label><input type="checkbox" :checked="state.destroyed" :disabled="!editable" @change="emit('update', item.key, 'destroyed', ($event.target as HTMLInputElement).checked)"> Destroyed</label>
     </div>
     <p v-if="combat && state && item.loading && !state.loaded" class="inline-warning">Unloaded — reload before firing.</p>
-    <p v-if="combat && state && item.limited && state.uses >= item.limited" class="inline-warning">No limited uses remaining.</p>
   </article>
 </template>
 
@@ -53,4 +62,5 @@ const weapon = computed(() => ['weapons'].includes(props.item.category) || props
 .action-type { font: 600 12px var(--mono); }
 .action-frequency, .action-trigger { margin: 8px 0; font-size: 12px; line-height: 1.6; }
 .equipment-action details { margin-top: 8px; }
+.uses-help { margin: 7px 0 0; font-size: 10px; }
 </style>

@@ -6,7 +6,7 @@ import EquipmentCard from './EquipmentCard.vue';
 import CollapsibleSection from './CollapsibleSection.vue';
 import type { SectionScope } from './sectionPreferences';
 const props = defineProps<{ scope: SectionScope; actor: Actor; items: Record<string, ItemState>; combat: boolean; editable: boolean }>();
-const emit = defineEmits<{ action: [item: Equipment, action: EquipmentAction, index: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: number | boolean] }>();
+const emit = defineEmits<{ action: [item: Equipment, action: EquipmentAction, index: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: ItemState[keyof ItemState]] }>();
 const grouped = computed(() => mechEquipmentSections(props.actor));
 </script>
 

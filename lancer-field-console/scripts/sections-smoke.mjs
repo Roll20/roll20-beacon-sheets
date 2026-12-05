@@ -91,9 +91,9 @@ try {
   await expect(body('rolls')).toBeHidden();
   await toggle('rolls').click();
   await expect(page.locator('.roll-history .roll-result')).toHaveCount(2);
-  await page.getByLabel('Survey shield [demo] uses spent', { exact: true }).fill('2');
+  await page.getByLabel('Survey shield [demo] Limited use 2 spent', { exact: true }).check();
   await toggle('systems').click(); await toggle('systems').click();
-  await expect(page.getByLabel('Survey shield [demo] uses spent', { exact: true })).toHaveValue('2');
+  await expect(page.getByLabel('Survey shield [demo] Limited use 2 spent', { exact: true })).toBeChecked();
   // Closing a section dismisses its teleported tooltip.
   const badge = body('weapons').locator('.rules-badge').first();
   await badge.focus();

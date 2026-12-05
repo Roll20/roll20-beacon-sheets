@@ -14,7 +14,7 @@ export interface Equipment {
   tagDetails?: RulesBadge[];
 }
 export interface Resource { current: number; max?: number }
-export interface ItemState { uses: number; loaded: boolean; destroyed: boolean }
+export interface ItemState { uses: number; loaded: boolean; destroyed: boolean; frequencyUses?: Record<string, number> }
 export interface PortraitCrop { source: string; zoom: number; x: number; y: number; fit?: boolean }
 export interface WeaponMount { id: string; label: string; equipmentKeys: string[] }
 export interface Actor {
@@ -26,6 +26,7 @@ export interface Actor {
 }
 export interface SheetDocument {
   combatActions?: CombatTracker;
+  ruleItems?: Record<string, ItemState>;
   schemaVersion: 1; sourceId: string; importedAt: string; name: string; callsign: string;
   level: number; kind: 'pilot' | 'npc'; actors: Actor[];
   details: { name: string; value: string; description?: string }[];
