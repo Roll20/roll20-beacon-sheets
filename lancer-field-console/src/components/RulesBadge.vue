@@ -8,6 +8,7 @@ import { activeRulesTooltip } from './rulesTooltip';
 const props = defineProps<{ badge: RulesBadge }>();
 const id = `rules-${useId()}`;
 const trigger = ref<HTMLButtonElement>();
+const help = ref<HTMLButtonElement>();
 const panel = ref<HTMLElement>();
 const open = computed(() => activeRulesTooltip.value === id);
 const pinned = ref(false);
@@ -15,18 +16,34 @@ const positioned = ref(false);
 const position = ref({ left: '0px', top: '0px' });
 const html = computed(() => DOMPurify.sanitize(props.badge.description, { ALLOWED_TAGS: ['b', 'strong', 'i', 'em', 'br', 'p', 'ul', 'ol', 'li', 'span'], ALLOWED_ATTR: [] }) || missingRule);
 let leaveTimer: ReturnType<typeof setTimeout> | undefined;
-const contains = (node: Node | null) => !!node && (trigger.value?.contains(node) || panel.value?.contains(node));
+let showTimer: ReturnType<typeof setTimeout> | undefined;
+const contains = (node: Node | null) => !!node && ((help.value || trigger.value)?.contains(node) || panel.value?.contains(node));
+const setTrigger = (element: unknown) => { trigger.value = element instanceof HTMLButtonElement ? element : undefined; };
+const setHelp = (element: unknown) => { help.value = element instanceof HTMLButtonElement ? element : undefined; };
+const hover = (event: PointerEvent) => { if (event.pointerType !== 'touch') show(); };
+// Custom action triggers retain their own activation click; help can be pinned
+// separately without spending an action, including on read-only sheets.
+const triggerBindings = computed(() => ({ ref: setTrigger, 'aria-describedby': open.value ? id : undefined,
+  onClick: close }));
+const helpBindings = computed(() => ({ ref: setHelp, type: 'button' as const, 'aria-label': `${props.badge.label} rules`,
+  'aria-describedby': open.value ? id : undefined, 'aria-expanded': open.value,
+  onPointerenter: (event: PointerEvent) => { if (event.pointerType !== 'touch') scheduleShow(); },
+  onPointerleave: leave, onFocus: scheduleShow, onBlur: leave,
+  onKeydown: (event: KeyboardEvent) => { if (event.key === 'Escape') close(); },
+  onClick: (event: MouseEvent) => { event.stopPropagation(); toggle(); } }));
 function cancelLeave() { clearTimeout(leaveTimer); }
-function show() { cancelLeave(); activeRulesTooltip.value = id; }
-function close() { cancelLeave(); if (open.value) activeRulesTooltip.value = null; pinned.value = false; }
+function scheduleShow() { clearTimeout(showTimer); cancelLeave(); if (!open.value) showTimer = setTimeout(show, 1000); }
+function show() { clearTimeout(showTimer); cancelLeave(); activeRulesTooltip.value = id; }
+function close() { clearTimeout(showTimer); cancelLeave(); if (open.value) activeRulesTooltip.value = null; pinned.value = false; }
 function leave() {
+  clearTimeout(showTimer);
   cancelLeave();
   leaveTimer = setTimeout(() => { if (!pinned.value && !contains(document.activeElement)) close(); }, 120);
 }
 function toggle() { if (open.value && pinned.value) close(); else { show(); pinned.value = true; } }
 function place() {
   if (!trigger.value || !panel.value) return;
-  const anchor = trigger.value.getBoundingClientRect();
+  const anchor = (help.value || trigger.value).getBoundingClientRect();
   if (anchor.bottom < 0 || anchor.top > innerHeight) { close(); return; }
   const box = panel.value.getBoundingClientRect();
   const left = Math.max(8, Math.min(anchor.left, innerWidth - box.width - 8));
@@ -41,7 +58,7 @@ watch(open, async (value, _old, cleanup) => {
   const key = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault(); event.stopPropagation();
-      if (panel.value?.contains(document.activeElement)) trigger.value?.focus();
+      if (panel.value?.contains(document.activeElement)) (help.value || trigger.value)?.focus();
       close();
     }
   };
@@ -62,7 +79,9 @@ onBeforeUnmount(close);
 </script>
 
 <template>
-  <button ref="trigger" type="button" class="rules-badge" :aria-describedby="open ? id : undefined" :aria-expanded="open" @pointerenter="event => { if (event.pointerType !== 'touch') show(); }" @pointerleave="leave" @focus="show" @blur="leave" @click.stop="toggle">{{ badge.label }}</button>
+  <slot name="trigger" :bindings="triggerBindings" :help-bindings="helpBindings">
+    <button ref="trigger" type="button" class="rules-badge" :aria-describedby="open ? id : undefined" :aria-expanded="open" @pointerenter="hover" @pointerleave="leave" @focus="show" @blur="leave" @click.stop="toggle">{{ badge.label }}</button>
+  </slot>
   <Teleport defer to=".console-shell">
     <div v-if="open" :id="id" ref="panel" role="tooltip" tabindex="0" class="rules-tooltip" :style="{ ...position, visibility: positioned ? 'visible' : 'hidden' }" @pointerenter="cancelLeave" @pointerleave="leave" @focusin="cancelLeave" @focusout="leave">
       <strong class="rules-tooltip-title">{{ badge.label }}</strong>

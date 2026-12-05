@@ -61,9 +61,8 @@ describe('combat action tracking', () => {
     state.reactionUsed = false;
     expect(actionWarnings(state, actor, overwatch, 'reaction').join(' ')).toContain('recorded reaction uses');
     const next = nextTurn(state);
-    expect(next.activation).toBe(2); expect(next.round).toBe(1);
+    expect(next).not.toHaveProperty('activation'); expect(next).not.toHaveProperty('round');
     expect(actionWarnings(next, actor, overwatch, 'reaction')).toEqual([]);
-    const round = nextTurn(next, true); expect(round.round).toBe(2); expect(round.activation).toBe(1);
   });
   it('carries Brace restrictions into exactly the following turn', () => {
     const actor = pilotDoc().actors[1];
@@ -123,6 +122,18 @@ describe('combat action tracking', () => {
     expect(restored.combatActions?.turn).toBe(1); expect(restored.combatActions?.entries).toEqual([]);
     expect(restored.state).toEqual(doc.state);
     expect(normalizeCombat({ version: 42 })).toEqual(freshCombat());
+  });
+  it('loads legacy counters without losing actions, conditions, resources or Brace timing', () => {
+    const doc = pilotDoc(), actor = doc.actors[1];
+    const state = recordAction({ ...freshCombat(), turn: 17 }, actor, { id: 'brace', name: 'Brace', cost: 0 }, 'reaction');
+    doc.state[actor.id].conditions.push('Impaired');
+    doc.state[actor.id].resources.hp.current = 1;
+    doc.combatActions = { ...state, round: 9, activation: 4 } as typeof state;
+    const restored = decodeDocument(JSON.stringify(doc))!;
+    expect(restored.combatActions).toEqual(state);
+    expect(restored.state).toEqual(doc.state);
+    expect(actionBudget(nextTurn(restored.combatActions!))).toBe(1);
+    expect(actionBudget(nextTurn(nextTurn(restored.combatActions!)))).toBe(2);
   });
   it('imports an NPC activation snapshot and computes numeric activation bonuses without one', () => {
     const raw = readCharacter(JSON.stringify(npcExample));

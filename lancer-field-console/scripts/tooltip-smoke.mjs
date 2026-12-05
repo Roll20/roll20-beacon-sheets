@@ -96,8 +96,58 @@ try {
   await expect(tooltip).toContainText('activated as a reaction');
   await expect(page.locator('.action-trigger')).toBeVisible();
   await expect(page.locator('.action-frequency')).toBeVisible();
+  const conditions = page.locator('[data-section="conditions"]');
+  const conditionButton = name => conditions.getByRole('button', { name, exact: true });
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('lancer-beacon.v1')));
+  await page.keyboard.press('Escape');
+  const beforeConditions = await stored();
+  await conditionButton('Impaired').hover();
+  await page.waitForTimeout(1100);
+  await expect(tooltip).toHaveCount(0);
+  await conditionButton('Impaired rules').hover();
+  await page.waitForTimeout(500);
+  await expect(tooltip).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(650);
+  await expect(tooltip).toHaveCount(0);
+  await conditionButton('Impaired rules').hover();
+  await expect(tooltip).toContainText('+1 difficulty');
+  await readable(tooltip);
+  await inBounds();
+  await page.screenshot({ path: 'artifacts/condition-tooltip-dark.png' });
+  await page.keyboard.press('Escape');
+  for (const name of ['Impaired', 'Jammed', 'Slowed', 'Immobilized', 'Stunned', 'Exposed', 'Shredded', 'Prone', 'Hidden', 'Invisible', 'Lock On', 'Danger Zone']) {
+    await conditionButton(`${name} rules`).click();
+    await expect(tooltip.locator('.rules-tooltip-title')).toHaveText(name);
+    await expect(tooltip).not.toContainText('No rules description');
+    await conditionButton(`${name} rules`).click();
+  }
+  expect(await stored()).toEqual(beforeConditions);
+  await conditionButton('Impaired').click();
+  await expect(conditionButton('Impaired')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await stored()).state[doc.actors[0].id].conditions.includes('Impaired')).toBe(true);
+  const withImpaired = await stored();
+  await conditionButton('Impaired rules').focus();
+  await expect(tooltip).toContainText('+1 difficulty');
+  await page.keyboard.press('Escape');
+  expect(await stored()).toEqual(withImpaired);
+  await conditionButton('Impaired').click();
+  await expect(conditionButton('Impaired')).toHaveAttribute('aria-pressed', 'false');
+  await conditions.getByLabel('Custom condition').fill('Marked by beacon');
+  await conditionButton('Add').click();
+  await conditionButton('Marked by beacon rules').click();
+  await expect(tooltip).toContainText('custom condition');
+  await expect(tooltip).toContainText('ask your GM');
+  await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await conditionButton('Prone rules').tap();
+  await expect(tooltip).toContainText('standing up');
+  await readable(tooltip);
+  await inBounds();
+  await page.screenshot({ path: 'artifacts/condition-tooltip-light-mobile.png' });
+  await conditionButton('Prone rules').tap();
+  await expect(tooltip).toHaveCount(0);
   await badge('Reliable 2').tap();
   await expect(tooltip).toContainText('2 damage');
   await readable(badge('Reliable 2'));
@@ -116,6 +166,25 @@ try {
   await badge('Custom rule').tap();
   await expect(tooltip).toBeVisible();
   await inBounds();
+
+  // Read-only condition controls still expose rules, without allowing toggles.
+  await page.evaluate(async () => {
+    const source = await (await fetch('/src/components/ConditionButton.vue')).text();
+    const vueUrl = source.match(/from ["']([^"']*\/vue\.js[^"']*)["']/)[1];
+    const { createApp, h } = await import(vueUrl);
+    const { default: ConditionButton } = await import('/src/components/ConditionButton.vue');
+    const root = document.createElement('div'); root.id = 'readonly-condition'; root.className = 'conditions';
+    document.querySelector('.console-shell').append(root);
+    window.conditionToggleCount = 0;
+    const app = createApp({ render: () => h(ConditionButton, { name: 'Impaired', applied: true, editable: false, onToggle: () => window.conditionToggleCount++ }) });
+    app.config.idPrefix = 'readonly-condition'; app.mount(root);
+  });
+  const readOnly = page.locator('#readonly-condition');
+  await expect(readOnly.getByRole('button', { name: 'Impaired', exact: true })).toBeDisabled();
+  await readOnly.getByRole('button', { name: 'Impaired rules', exact: true }).tap();
+  await expect(tooltip).toContainText('+1 difficulty');
+  expect(await page.evaluate(() => window.conditionToggleCount)).toBe(0);
+  await page.keyboard.press('Escape');
 
   const legacy = structuredClone(doc);
   delete legacy.actors[0].equipment[0].tagDetails;

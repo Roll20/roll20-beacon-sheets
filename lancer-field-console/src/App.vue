@@ -3,6 +3,8 @@ import { computed, onMounted, ref, watch, nextTick } from 'vue';
 import EquipmentCard from './components/EquipmentCard.vue';
 import EquipmentLoadout from './components/EquipmentLoadout.vue';
 import CombatConsole from './components/CombatConsole.vue';
+import ConditionButton from './components/ConditionButton.vue';
+import { conditionOptions } from './domain/conditionRules';
 import type { CombatTracker } from './domain/combat';
 import type { EquipmentAction } from './domain/types';
 import CollapsibleSection from './components/CollapsibleSection.vue';
@@ -42,7 +44,6 @@ const replacing = computed(() => document.value && preview.value?.document && do
 const canImport = computed(() => editable.value && !!preview.value?.document && (!warnings.value.length || acknowledge.value) && (!replacing.value || replace.value));
 const statLabels: Record<string, string> = { hp: 'HP', heat: 'Heat', heatcap: 'Heat cap', structure: 'Structure', stress: 'Stress', repairCapacity: 'Repairs', corePower: 'Core power', overcharge: 'Overcharge', overshield: 'Overshield', burn: 'Burn', armor: 'Armor', evasion: 'Evasion', edef: 'E-defense', speed: 'Speed', sensorRange: 'Sensors', saveTarget: 'Save target', attackBonus: 'Attack', techAttack: 'Tech attack', hull: 'Hull', agi: 'Agility', sys: 'Systems', eng: 'Engineering', sp: 'System points', size: 'Size', grit: 'Grit' };
 const statList = computed(() => actor.value ? ['hp', 'heatcap', 'armor', 'evasion', 'edef', 'speed', 'sensorRange', 'saveTarget', 'size', 'sp'].filter(k => actor.value!.stats[k] !== undefined) : []);
-const conditionOptions = ['Impaired', 'Jammed', 'Slowed', 'Immobilized', 'Stunned', 'Exposed', 'Shredded', 'Prone', 'Hidden', 'Invisible', 'Lock On', 'Danger Zone'];
 function load(value: SheetDocument | null) { document.value = value; actorId.value = value?.actors.at(-1)?.id || ''; }
 function report(e: unknown) { error.value = e instanceof Error ? e.message : String(e); }
 watch(importOpen, async open => { if (open) { await nextTick(); window.document.querySelector<HTMLButtonElement>('.import-modal header button')?.focus(); } });
@@ -215,7 +216,7 @@ function correctStat(key: string, event: Event) {
             <CollapsibleSection :scope="sectionScope" section-id="combat-state" title="COMBAT STATE" meta="MANUAL TRACKING">
             <div class="resource-grid"><div v-for="(r, key) in combat.resources" :key="key" class="resource" :class="{ danger: (key === 'heat' && r.current >= (r.max || Infinity)) || (key === 'hp' && r.current === 0) }"><label :for="`res-${key}`">{{ statLabels[key] || key }}</label><div class="resource-input"><button :disabled="!editable" :aria-label="`Decrease ${statLabels[key] || key}`" @click="resource(key, r.current - 1)">−</button><input :id="`res-${key}`" type="number" min="0" :value="r.current" :disabled="!editable" @change="resource(key, Number(($event.target as HTMLInputElement).value))"><button :disabled="!editable" :aria-label="`Increase ${statLabels[key] || key}`" @click="resource(key, r.current + 1)">+</button></div><span v-if="r.max !== undefined">/ {{ r.max }} {{ key === 'heat' ? 'CAPACITY' : 'MAX' }}</span><span v-else>TRACKED</span></div></div>
             </CollapsibleSection>
-            <CollapsibleSection :scope="sectionScope" section-id="conditions" title="CONDITIONS &amp; STATUS"><div class="conditions"><button v-for="c in [...new Set([...conditionOptions, ...combat.conditions])]" :key="c" :class="{ applied: combat.conditions.includes(c) }" :disabled="!editable" @click="condition(c)">{{ c }}</button></div><form class="custom-condition" @submit.prevent="condition(newCondition)"><input v-model="newCondition" aria-label="Custom condition" placeholder="Add a custom condition" maxlength="80"><button :disabled="!editable || !newCondition.trim()">Add</button></form>
+            <CollapsibleSection :scope="sectionScope" section-id="conditions" title="CONDITIONS &amp; STATUS"><div class="conditions"><ConditionButton v-for="c in [...new Set([...conditionOptions, ...combat.conditions])]" :key="c" :name="c" :applied="combat.conditions.includes(c)" :editable="editable" @toggle="condition(c)" /></div><form class="custom-condition" @submit.prevent="condition(newCondition)"><input v-model="newCondition" aria-label="Custom condition" placeholder="Add a custom condition" maxlength="80"><button :disabled="!editable || !newCondition.trim()">Add</button></form>
             </CollapsibleSection>
           </div>
 

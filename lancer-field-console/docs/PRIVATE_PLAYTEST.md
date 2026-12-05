@@ -42,7 +42,7 @@ The maintainer has used a real pilot in the live sandbox and reported working po
 - [ ] Collapse sections using mouse/touch and keyboard, reopen the sheet, and confirm choices persist separately for each actor and Character/Combat view. Check read-only access and another player's browser, and confirm notes/resources/rolls remain intact.
 - [ ] Record Boost twice and an over-budget action: warnings appear but choices remain usable. Check pilot/mech shared costs and independent NPC copies.
 - [ ] Begin Barrage and roll both attacks plus damage; spend one full action only. Verify imported NPC reactions retain their timing when their Attack buttons are used.
-- [ ] Check NPC activation counts, NPC Full Tech choices, manual turn/reaction refresh, Brace/Prepare, and feature-granted free-action overrides.
+- [ ] Check the static NPC activation allowance, absence of running round/turn/activation counters, NPC Full Tech choices, manual turn/reaction refresh, Brace/Prepare, and feature-granted free-action overrides.
 - [ ] Reopen and reimport to verify action history/context persists. Check another authorized client's updates and that Undo does not overwrite newer tracking. Read-only players can collapse sections but cannot spend actions or roll.
 - [ ] Check popped-out windows and representative Roll20 sheet sizes.
 - [ ] Roll20 confirms any additional Beacon SDK copyright attribution (npm declares ISC but provides no separate notice).

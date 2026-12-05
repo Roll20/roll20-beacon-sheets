@@ -29,7 +29,7 @@ const weapon = computed(() => ['weapons'].includes(props.item.category) || props
     <section v-if="actions.length" class="equipment-actions" aria-label="Actions and reactions">
       <div v-for="(action, index) in actions" :key="index" class="equipment-action">
         <div v-if="actions.length > 1 || action.name !== item.name" class="action-heading"><h4>{{ action.name }}</h4><RulesBadge v-if="action.activation" :badge="actionBadge(action.activation)" /></div>
-        <button v-if="combat && action.activation.toLowerCase() !== 'passive'" class="use-feature" :disabled="!editable" @click="emit('action', item, action, index)">Use {{ action.name || item.name }}</button>
+        <button v-if="combat && action.activation.toLowerCase() !== 'passive'" class="use-feature" :class="{ 'reaction-button': action.activation.toLowerCase() === 'reaction' }" :disabled="!editable" @click="emit('action', item, action, index)">Use {{ action.name || item.name }}</button>
         <p v-if="action.frequency" class="action-frequency"><b>Frequency:</b> {{ action.frequency }}</p>
         <div v-if="action.triggerHtml" class="action-trigger"><b>Trigger:</b> <span v-html="action.triggerHtml"></span></div>
         <details v-if="action.html" :open="!combat"><summary>Effect</summary><div class="rules-copy" v-html="action.html"></div></details>

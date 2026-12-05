@@ -22,11 +22,13 @@ defineExpose({ expand });
 
 <template>
   <section class="collapsible-section" :data-section="sectionId" :aria-labelledby="`${id}-toggle`">
-    <h3 class="section-heading">
+    <h3 class="section-heading" :class="{ 'header-with-actions': !!$slots['header-actions'] }">
       <button :id="`${id}-toggle`" class="section-toggle" type="button" :aria-label="title" :aria-expanded="!collapsed" :aria-controls="`${id}-body`" @click="toggle">
         <span class="section-title"><span class="section-chevron" aria-hidden="true">{{ collapsed ? '▸' : '▾' }}</span>{{ title }}</span>
-        <span v-if="meta" class="section-meta">{{ meta }}</span>
+        <span v-if="meta && !$slots['header-actions']" class="section-meta">{{ meta }}</span>
       </button>
+      <span v-if="$slots['header-actions']" class="section-header-actions"><slot name="header-actions" /></span>
+      <span v-if="meta && $slots['header-actions']" class="section-meta">{{ meta }}</span>
     </h3>
     <div v-show="!collapsed" :id="`${id}-body`" class="section-body"><slot /></div>
   </section>
@@ -36,6 +38,10 @@ defineExpose({ expand });
 .section-heading { position: relative; }
 .section-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-radius: 0; padding: 0; background: transparent; text-align: left; color: inherit; }
 .section-toggle::after { content: ''; position: absolute; inset: 0; }
+.header-with-actions { flex-wrap: wrap; justify-content: flex-start; }
+.header-with-actions .section-toggle { position: relative; width: auto; min-width: 0; max-width: 100%; }
+.section-heading.header-with-actions > .section-header-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; background: transparent; padding: 0; margin-left: auto; }
+.header-with-actions > .section-meta { margin-left: auto; }
 .section-toggle:hover:not(:disabled) { background: transparent; }
 .section-toggle:hover .section-title { text-decoration: underline; text-underline-offset: 3px; }
 .section-heading:has(.section-toggle:focus-visible) { outline: 3px solid var(--red); outline-offset: 3px; }

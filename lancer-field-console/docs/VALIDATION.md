@@ -1,9 +1,9 @@
-# Release validation — 4 December 2026
+# Release validation — 5 December 2026
 
 ## Clean release checkout
 
 - Node 24; locked installation uses `npm ci --ignore-scripts`, matching the upstream deployment workflow.
-- Unit tests: **75 passed, 1 skipped**. The skipped test requires a private campaign LCP that is deliberately absent from this source submission.
+- Unit tests: **85 passed, 1 skipped**. The skipped test requires a private campaign LCP that is deliberately absent from this source submission.
 - TypeScript and the minified production build passed (`npm run build`).
 - Browser smoke tests passed at desktop and 390px widths: pilot/NPC imports, rolls, reload persistence, reimport preservation, replacement confirmation, malformed JSON, backup restore, theme changes and Escape handling. The optional private LCP browser check is skipped.
 - Portrait browser tests passed: zoom in/out, dragging, save/cancel, per-actor persistence, reset, full-image fit after reload and resize, mobile layout and light theme.
@@ -18,6 +18,8 @@
 - Combat action console: unit coverage includes advisory budgets, shared pilot/mech costs, free/Overcharge exceptions, player/NPC Quick and Full Tech, reaction refresh, Brace and Prepare, mount follow-ups/Superheavy restrictions, imported timing, activation snapshots/bonuses, malformed optional state, backups and reimport/reset behavior. Browser coverage includes guided attacks without double charging, persisted active actions, Undo, NPC activations and imported reactions, read-only permissions, and 390px layouts. The private Wyvern export rendered with its imported activation count; no private data was added to source. Equipment, collapsing and import/backup regression checks also passed. Live Roll20 action tracking and cross-client edits remain pending.
 
 The message-ID fix follows the Beacon community repository's [Cypher post implementation](https://github.com/Roll20/roll20-beacon-sheets/blob/7550998d0eda6515b96e3d63fe6670d5e52596c8/cypher2/src/utility/post.js) and [Devil's Dandy Dogs 24 November 2026 fix](https://github.com/Roll20/roll20-beacon-sheets/blob/7550998d0eda6515b96e3d63fe6670d5e52596c8/devils-dandy-dogs/changelog.txt).
+
+The 5 December update also verifies delayed info-icon tooltips for actions, reactions and conditions; pilot/NPC rule variants; custom-condition fallback; and reading rules without spending actions or toggling conditions. Combat checks cover green selection highlights and scrolling to choices, the independent right-aligned Start control, persistent yellow started state, visible footer controls, blue reactions/red Overcharge, and removal of running turn/round/activation totals while preserving legacy saves and Brace timing. Browser coverage includes keyboard/touch, read-only controls, both themes and mobile widths. These are local automated checks; live Roll20 multiplayer verification remains pending.
 
 ## Dependencies and notices
 

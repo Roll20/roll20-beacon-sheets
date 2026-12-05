@@ -12,12 +12,13 @@ export interface CombatEntry {
   weapons: WeaponChoice[]; options: string[]; warnings: string[];
 }
 export interface CombatTracker {
-  version: 1; turn: number; round: number; activation: number; active: boolean;
+  // Internal sequence for effect timing; not a combat turn number.
+  version: 1; turn: number; active: boolean;
   moved: boolean; overcharges: number; freeActions: number; reactionUsed: boolean;
   reactionUses: Record<string, number>; entries: CombatEntry[]; activeEntry?: number;
   bracedUntil?: number; prepared?: CombatAction; nextId: number;
 }
-export const freshCombat = (): CombatTracker => ({ version: 1, turn: 1, round: 1, activation: 1, active: true,
+export const freshCombat = (): CombatTracker => ({ version: 1, turn: 1, active: true,
   moved: false, overcharges: 0, freeActions: 0, reactionUsed: false, reactionUses: {}, entries: [], nextId: 1 });
 
 // Only plain, bounded data is persisted; old schema-v1 saves need no migration.
@@ -32,7 +33,8 @@ export function normalizeCombat(value: unknown): CombatTracker {
       repeatKey: text(a.repeatKey).slice(0, 500) || undefined, payment: payments.includes(a.payment) ? a.payment : undefined,
       weapons: a.weapons === true, tech: a.tech === true, frequency: text(a.frequency).slice(0, 200), itemKey: text(a.itemKey).slice(0, 500), detail: text(a.detail).slice(0, 2000) };
   };
-  for (const key of ['turn', 'round', 'activation'] as const) state[key] = Math.max(1, count(v[key], 1));
+  // Legacy round/activation totals are ignored; preserve timing and action state.
+  state.turn = Math.max(1, count(v.turn, 1));
   state.active = v.active !== false; state.moved = v.moved === true; state.reactionUsed = v.reactionUsed === true;
   state.overcharges = count(v.overcharges); state.freeActions = count(v.freeActions);
   state.reactionUses = Object.fromEntries(Object.entries(record(v.reactionUses)).slice(0, 200).map(([key, val]) => [key, count(val)]));
@@ -139,9 +141,8 @@ export function recordAction(previous: CombatTracker, actor: Actor, action: Comb
   state.activeEntry = entry.id;
   return normalizeCombat(state);
 }
-export function nextTurn(previous: CombatTracker, newRound = false): CombatTracker {
-  const state = freshCombat(); state.turn = previous.turn + 1; state.round = previous.round + (newRound ? 1 : 0);
-  state.activation = newRound ? 1 : previous.activation + 1; state.nextId = previous.nextId;
+export function nextTurn(previous: CombatTracker): CombatTracker {
+  const state = freshCombat(); state.turn = previous.turn + 1; state.nextId = previous.nextId;
   if (previous.bracedUntil !== undefined && previous.bracedUntil >= state.turn) state.bracedUntil = previous.bracedUntil;
   return state;
 }
