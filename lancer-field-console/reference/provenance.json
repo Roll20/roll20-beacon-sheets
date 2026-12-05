@@ -1,0 +1,63 @@
+{
+  "inspectedOn": "2026-12-02",
+  "compcon": {
+    "repo": "https://github.com/massif-press/compcon",
+    "commit": "f925a745f7b5e5f82e35a7bd809a830b2349a7be",
+    "paths": [
+      "src/io/Data.ts",
+      "src/io/ContentPackParser.ts",
+      "src/features/pilot_management/PilotSheet/usePilotActions.ts",
+      "src/classes/pilot/Pilot.ts",
+      "src/classes/mech/Mech.ts",
+      "src/classes/npc/unit/Unit.ts",
+      "src/classes/components/combat/stats/StatController.ts",
+      "src/classes/mech/components/MechStatProvider.ts",
+      "src/classes/pilot/components/PilotStatController.ts",
+      "src/classes/mech/components/loadout/MechLoadout.ts",
+      "src/classes/mech/components/equipment/MechWeapon.ts",
+      "src/classes/npc/class/NpcClassStats.ts"
+    ]
+  },
+  "beacon": {
+    "repo": "https://github.com/Roll20/roll20-beacon-sheets",
+    "commit": "d980f702292b77d964dc56de0a35c975b77b6c0e",
+    "example": "sheets/advanced-example-sheet",
+    "sdk": "0.2.3"
+  },
+  "tagGlossary": {
+    "repo": "https://github.com/massif-press/lancer-data",
+    "commit": "a928f093fe268a9f54b183ce3089f440a7084b84",
+    "path": "lib/tags.json",
+    "packageVersion": "4.0.12",
+    "license": "GPL-3.0-or-later",
+    "retrievedOn": "2026-12-03",
+    "changes": "JSON formatting only; runtime substitutions occur in the sheet.",
+    "mappingReference": "massif-press/compcon at f925a745f7b5e5f82e35a7bd809a830b2349a7be, src/classes/Tag.ts"
+  },
+  "actionRules": {
+    "repo": "https://github.com/massif-press/lancer-data",
+    "commit": "a928f093fe268a9f54b183ce3089f440a7084b84",
+    "path": "lib/actions.json",
+    "packageVersion": "4.0.12",
+    "license": "GPL-3.0-or-later",
+    "retrievedOn": "2026-12-04",
+    "changes": "Quick/Full actions plus Overcharge, Overwatch and Brace; retain id, name, detail and available trigger/frequency fields. Actor-specific lookup and NPC exceptions are implemented in actionRules.ts.",
+    "npcReference": "LANCER Core Book, pp. 280–281 (privately checked, not distributed)"
+  },
+  "conditionRules": {
+    "repo": "https://github.com/massif-press/lancer-data",
+    "commit": "a928f093fe268a9f54b183ce3089f440a7084b84",
+    "path": "lib/statuses.json",
+    "packageVersion": "4.0.12",
+    "license": "GPL-3.0-or-later",
+    "retrievedOn": "2026-12-05",
+    "changes": "Retain id, name, type and effects. Lookup accepts standard names and IDs; unrecognized custom conditions receive an explicit missing-description message."
+  },
+  "visualReference": "COMP/CON v3.0.10 public home and roster; isolated unsigned-in browser",
+  "fixtures": "Synthetic native-v3-shaped exports. Optional private campaign LCP tests skip when the fixture is absent. A real pilot export was privately inspected during portrait troubleshooting and is not distributed.",
+  "badge": {
+    "source": "https://massifpress.com/images/legal/powered_by_Lancer-01.svg",
+    "policy": "https://massifpress.com/legal",
+    "retrievedOn": "2026-12-03"
+  }
+}

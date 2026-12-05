@@ -1,0 +1,140 @@
+# Lancer Field Console — Beacon alpha
+
+A COMP/CON-style Roll20 play sheet for native v3 pilots, a selected mech/loadout, and standard NPC units. Includes homebrew LCP resolution, character and combat views, dark/light themes, manual resources, checks, attacks, damage, and safe reimport.
+
+**Status:** alpha prepared for a draft private-test submission. The maintainer has exercised imports, portraits, and chat rolls in the Roll20 sandbox; permissions, token synchronization, multi-client updates, and hosted deployment still need validation. Automated adapter tests use a mocked host. This is not a full COMP/CON port or a complete LANCER rules engine.
+
+## Open the prototype
+
+Requires Node 24 (tested) and npm. From this directory:
+
+```powershell
+npm ci --ignore-scripts
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>. Choose **Pilot + mech example** or **NPC example**, then **Import reviewed character**. Examples are synthetic, not player data. The pilot includes demo-only equipment/talent entries.
+
+Development mode is offline: roll results are labeled previews and character data saves in this browser's local storage. Different browser profiles have separate saves. The dark theme follows COMP/CON v3's dark panels and red angled headers; the sun/moon button switches themes. Fonts are bundled locally.
+
+## Import a real character
+
+1. Export an individual **native v3** pilot or standard NPC unit from COMP/CON. Do not use its legacy v2 option, cloud share code, encounter, or full backup.
+2. Choose **Import character**, then select the JSON file or paste its contents.
+3. Add any required `.lcp` files. Embedded export definitions are supported, so a self-contained export may need no packs.
+4. Select a mech and loadout, resolve conflicting definitions, and review any warnings. Missing references block the import.
+5. Import the reviewed character. Reimporting the same source ID preserves current resources, conditions, notes, and equipment state for matching actor/item IDs. Explicitly select reset to take the export's state instead.
+
+Each Roll20 character holds one pilot and its selected mech, or one standard NPC. Create separate Roll20 character entries for independent NPC copies. Building characters, changing licenses, and changing NPC tiers remains in COMP/CON; import the updated export afterward.
+
+Equipment cards show exported classifications such as **System**, **Reaction**, **Main Rifle**, and **Heavy Launcher**. Player-mech weapons are grouped under their assigned mounts, with systems below; a Main Rifle can therefore appear under a Flex mount. NPC weapon classifications do not imply player-mech mount assignments. Empty recorded mounts say **No weapon installed**; this is not a calculation of spare slot capacity. Inactive special-mount placeholders exported by COMP/CON are omitted when empty. Older saves can group occupied mounts from their existing labels; reimport to recover empty/acquired special mounts, leaving resource reset unchecked. Mount groups are display-only and do not change item trackers or roll behavior.
+
+Click or tap a section heading to collapse or expand it; keyboard users can focus the heading and press Enter or Space. Sections start expanded and remember your choices in this browser separately for each imported character, pilot/mech, and Character/Combat view. Individual mounts stay open inside **Weapons & Mounts**. Collapsing preserves notes and tracked state, and works on read-only sheets. Layout preferences are not shared with other players or included in backups; clearing browser storage resets them. No character reimport is required.
+
+The **Character** and **Combat** views share the same data. Attacks, checks, saves and damage never spend resources or apply effects automatically. Accuracy and difficulty cancel before rolling the highest remaining d6. Critical damage doubles damage dice and keeps the original number; flat damage remains unchanged. Overkill rerolls 1s; any resulting heat must be tracked manually. Situational weapon effects and bonus damage require manual adjudication.
+
+Cards show **uses spent** checkboxes for Limited charges and explicit action frequencies such as **1/scene**, **1/round**, or **once per mission**. Checked means spent; checking a box marks uses through that box, and unchecking restores uses from that box onward. All refreshes are manual, including round/turn frequencies: Start turn, End turn, Other character's turn, attacks, and feature buttons do not change these boxes. Limited charges and frequency restrictions have separate pools; alternative actions inheriting the same card frequency share one pool. Existing imported charge counts and effective Limited capacity are retained. These trackers work for pilot, mech, and NPC equipment, plus frequency-limited talents/traits/core-system cards. Rule-card tracking is shared across the pilot and mech. Counts save with the character, survive matching reimports and backups, and respect read-only permissions. Limits written only in arbitrary rules prose are not inferred. Homebrew pools above 100 uses use a numeric counter to keep the card manageable.
+
+### Combat action console
+
+The **Combat** tab has a collapsible action console below statistics and roll modifiers. Quick actions spend one slot; full actions spend two. Repeat actions, spent budgets, known timing restrictions and weapon-selection problems produce warnings without blocking play. Player pilots and their selected mech share one action pool. NPCs have their own pool and use the imported activation allowance, with separate NPC action and tech options and no automatic player mount follow-ups.
+
+Click **Boost** or another simple action to record it. **Skirmish**, **Barrage**, **Fight**, **Overwatch**, and tech actions open a selector. Choose primary weapons and any player-mech auxiliary follow-up, then begin the action. Clicking a weapon card's **Attack** also opens this flow; when that weapon already belongs to the active action, it rolls directly. Attack and damage rolls inside the recorded action do not spend additional slots, including repeated rolls for area attacks. Failed rolls/posts do not automatically refund actions or reroll. Imported feature **Use** buttons use their exported activation timing; missing or unusual timing can be adjusted explicitly.
+
+Use **Free · feature / ruling** for granted actions such as an extra Boost. Requirements and conditional talents/LCP effects are not inferred from prose. **Overcharge** grants one free quick action and displays the heat step from the existing resource tracker; apply heat and advance that tracker manually. Limited uses, loading, damage, target conditions, Stabilize effects, and Recharge remain manual. NPCs receive no default Brace or Overcharge buttons; a feature that grants an exception can be recorded through its imported action or an explicit cost override.
+
+Selected Quick/Full Actions stay green while their choices are open, and the sheet scrolls to those choices. Hover over an action or condition's **ⓘ** icon for one second to read its rules; keyboard and click/tap access are also supported. Reading a tooltip does not spend an action or toggle a condition. Reaction controls are blue and Overcharge is red. After starting a turn, the header button turns yellow and reads **Turn Started** while that turn is active; ending the turn restores its green Start label.
+
+The green **Start turn** (players) or **Start activation** (NPCs) button on the right side of the Combat Actions header remains visible when collapsed and refreshes the action pool and individual reaction uses. **Undo**, the red **End turn** button, and **Other character's turn** remain visible in the expanded section's regular footer. **Other character's turn** refreshes only the per-turn reaction allowance; it does not restore spent Overwatch uses. **End turn** marks the character as outside their turn. The console tracks current actions without displaying turn or round numbers or counting NPC activations; NPCs show only their imported allowance per round. These controls do not synchronize with Roll20's turn order. Brace carries its next-turn action restriction; Prepare holds the selected quick action until triggered, dropped, or the next own turn. Special timing exceptions remain subject to table adjudication.
+
+Tracking is saved with the Roll20 character and included in sheet backups. Matching reimports preserve it; replacing the character or explicitly resetting imported state clears it. **Undo** restores recent action-tracker changes in the current console session without reversing chat messages or resource edits; it becomes unavailable after another client's tracking update. Existing saves work without reimport. If an old NPC save lacks an accurate activation allowance, reimport its current COMP/CON export or correct **activations** under Import Details.
+
+Run `node scripts/combat-smoke.mjs` for the isolated player/NPC browser checks. Set `UPDATE_PREVIEW=1` only when intentionally regenerating the published screenshot with `scripts/smoke.mjs`.
+
+Field Console chat cards retain the original Beacon roll's message ID so Roll20 can associate its 3D dice with the card. Enable **3D Dice** in Roll20's settings, and optionally **Automatically Roll 3D Dice**. Standard d20/d6 rolls are supported by Roll20's visual dice; a native d3 animation is not expected. Cards show individual reported faces as chips, signed modifiers, and discarded keep-highest dice when the returned group is complete. Missing or ambiguous dice data is labeled; the sheet never invents missing faces or reroll history. Roll20's returned total remains authoritative. These changes require no character reimport. Live animation and multiplayer visibility still need sandbox verification.
+
+Imported equipment and NPC features show action-type badges, including **Reaction**, **Quick Action**, **Full Action**, and **Protocol**, when their definitions provide timing. Each action keeps its own trigger, frequency, and effect; triggers and frequencies stay visible in Combat view. Reaction limits and effects remain manual. Older sheet saves can recover timing from retained definitions; reimport to populate the full action sections, leaving resource reset unchecked to preserve tracked state.
+
+Hover or focus an equipment/action badge to read its rules. Click or tap to keep the tooltip open; tap again, click outside, or press Escape to dismiss it. Tooltips work in both views and themes, including read-only sheets. Core tag descriptions are bundled locally; imported embedded/LCP descriptions take precedence, and conflicting imported definitions require a source choice. Unknown tags remain visible with a missing-description message. Older saves support recognized core tags immediately; reimport with the relevant LCP for custom descriptions. Tooltips explain rules without applying their effects.
+
+Use **Save sheet backup** to export a Field Console backup including combat state. Restore it under **Import character → Restore a Field Console backup**. This is a sheet backup, not a COMP/CON export.
+
+Select a pilot or mech, then choose **Adjust portrait** beneath its image. Zoom to crop, drag to recenter, or use the horizontal/vertical sliders. **Save crop** saves the framing for that actor; **Cancel** discards edits, and **Reset crop** previews the centered default before saving. These controls also work on mobile and are available only to players with edit permission. Crops are included in sheet backups and ordinary reimports preserve them when the portrait URL is unchanged. Importing a different image or explicitly resetting imported state clears the old crop. This changes the portrait inside the sheet; it does not modify the source image or Roll20's token/avatar.
+
+Run `node scripts/portrait-smoke.mjs` for an isolated browser check of zoom, dragging, cancel, per-actor saves, reload, reset and mobile layout. It starts and stops its own temporary development server.
+
+Zoom supports values below 1× to show more of the image. **Fit full image** centers the entire portrait with empty space as needed and keeps it fully visible when the sheet is resized. Choose **Save crop** to retain that setting; moving the zoom slider returns to manual zoom.
+
+## Calculation boundaries
+
+- Native exported maximum-stat snapshots are preferred for the exported active loadout. They preserve COMP/CON's resolved build and homebrew calculations at export time; re-export after changes in COMP/CON.
+- If the snapshot is absent, another loadout is selected, or an embedded definition is replaced by a conflicting pack definition, the importer calculates core pilot/mech values or NPC tier values plus supported unconditional numeric bonuses. It flags the result for verification.
+- Conditional/expression bonuses are not executed. If they affect fallback calculations, warnings identify them. **Import details → Correct statistics manually** provides an explicit correction route. Reimport replaces these stat corrections.
+- LCP library files and `license_*`, `npcc_*`, and `npct_*` collections are supported for the imported entities. This is not an LCP content manager or a complete expansion/homebrew interpreter. Custom scripted effects, Eidolons, deployable actors, bond advancement, and encounter automation are not implemented.
+- Basic dice expressions, additive modifiers, keep-highest and reroll-1s are supported. Unsupported damage expressions produce an error instead of silently rolling a different formula.
+- Imported rich rules text is sanitized. Rule HTML cannot run scripts. Portrait import prefers COMP/CON's `img.cloud_portrait`, then the legacy portrait/URL, avatar source, and explicit frame image. HTTPS images, embedded raster data URLs, and COMP/CON public `/img/` paths are supported. Remote portraits use no-referrer requests and still depend on their host remaining accessible. Crop settings and default frame art without an exported image URL are not reconstructed. Reimport previously imported characters to recover portraits; leave resource reset unchecked.
+
+## Connect to the Beacon sandbox
+
+```powershell
+npm run sandbox
+```
+
+In the Roll20 sheet sandbox's `sheet.json` editor:
+
+```json
+{ "advanced": true, "advancedPort": 7620 }
+```
+
+The staging and production builds always use the real Beacon adapter. They do not fall back to offline mode if connection fails. Development mode never posts to Roll20. In the sandbox, verify ownership permissions, save/reopen, multi-client updates, rolls, and GM whispers before inviting players.
+
+Token bar attributes: `hp`, `heat`, `structure`, and `stress` target the selected mech or NPC; `pilot_hp` targets the pilot. Token edits support absolute integers and relative `+N`/`-N`. Changing the displayed pilot/mech panel does not change token bindings.
+
+```powershell
+npm run build
+```
+
+`dist/` contains `sheet.js`, `sheet.css`, `host.css`, `sheet.json`, `preview.png`, bundled font assets, and license notices. `dist/index.html` is a connection-check wrapper; opening it outside Roll20 will wait for the host. Use `npm run dev` for standalone offline preview.
+
+Follow [Roll20's private test-release process](https://roll20.github.io/beacon-docs/docs/gettingstarted/releasing-a-sheet/). See `docs/PRIVATE_PLAYTEST.md` for the submission details and live acceptance checklist. A draft submission does not deploy the sheet or grant tester access.
+
+## Verify changes
+
+```powershell
+npm test
+npm run typecheck
+npm run build
+# Starts and closes its own temporary development server:
+npm run test:ui
+node scripts/portrait-smoke.mjs
+node scripts/action-smoke.mjs
+node scripts/tooltip-smoke.mjs
+node scripts/chat-smoke.mjs
+node scripts/equipment-smoke.mjs
+node scripts/check-release.mjs
+```
+
+Browser checks use an isolated, headless Google Chrome profile through Playwright, not your normal Chrome session. If Chrome is unavailable, change the channel in `scripts/smoke.mjs` to an installed Playwright browser. On managed Windows environments, both the server and browser may need to run outside network isolation to communicate over localhost.
+
+Tests cover native pilot and NPC-shaped exports, HASE/grit calculations, tiered NPC weapons, the local Europa/CEGA LCP, conflicts, missing content, reimports, resource independence, invalid data, dice formulas, persistence, and a mocked Beacon host. Browser checks cover the import flow, resource persistence after reload, reimport, roll previews, replacement confirmation, malformed JSON, and narrow screens. Screenshots are written to `artifacts/`.
+
+A real pilot export was privately inspected during portrait troubleshooting. It is not included in this repository or its preview. Additional real-build comparisons remain part of private acceptance testing. Visual comparison covers COMP/CON's public theme and roster, not pixel-for-pixel matching of every screen.
+
+## Project structure
+
+- `src/domain/`: pure import, content-pack, statistics, reimport, and dice logic.
+- `src/adapters/`: browser persistence and Beacon API boundary.
+- `src/App.vue`, `src/components/`, `src/style.css`: presentation and manual play controls.
+- `src/data/examples.ts`: synthetic demonstrations.
+- `tests/`, `scripts/smoke.mjs`: automated checks; `fixtures/europa-cega.lcp` is a private local campaign fixture, excluded from release builds.
+- `reference/provenance.json`, `THIRD_PARTY.md`: upstream references and attribution.
+
+No files in the legacy Roll20 sheet or the existing Europa pack were modified.
+
+## Credits and dependency notices
+
+Lancer Field Console is not an official Lancer product; it is a third party work, and is not affiliated with Massif Press. Lancer Field Console is published via the Lancer Third Party License.
+
+Lancer is copyright Massif Press. Thanks to Massif Press for the Lancer setting and system. The permitted Powered by Lancer badge is included in the sheet's **Credits & licenses** section. See [Massif's policy](https://massifpress.com/legal) and `THIRD_PARTY.md`.
+
+Builds generate `THIRD_PARTY_NOTICES.txt`, per-package notices, and a dependency manifest from the locked production dependency tree. Beacon SDK 0.2.3 is retained; its pinned sanitizer is overridden to 2.18.2 to address published advisories. Vitest is pinned to 4.1.12. See `docs/VALIDATION.md` for release checks and remaining live-test work.
