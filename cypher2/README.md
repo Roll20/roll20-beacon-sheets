@@ -13,6 +13,9 @@ published by **Monte Cook Games**. Built with Vue 3, Pinia, and the Beacon SDK.
 - Attack rolls from the guided roller, with training, light weapons and the
   attack's own modifier applied as ease, and effort spendable on damage, plus a
   Roll initiative button above the attacks list
+- A Reroll button on pool, task, attack and recovery cards in chat, for
+  spending XP to reroll. It posts a new card that keeps the best of every roll,
+  and only the player who rolled sees it
 - Wound boxes, recovery rolls, shield and armor tracking. A game that uses the
   damage track gets the four-step track in place of the wound boxes, set from
   the Damage & Recovery panel, and an impaired character pays the track's extra
