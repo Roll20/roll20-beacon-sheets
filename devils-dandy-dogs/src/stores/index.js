@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import jp from 'jsonpath'
 import { useMetaStore } from '@/stores/metaStore.js'
 import { useSheetStore } from '@/stores/sheetStore.js'
 
@@ -26,17 +25,6 @@ export const useAppStore = defineStore('app', () => {
   const storeRegistry = Object.keys(stores)
 
   const pageLoading = ref(false)
-
-  const getValue = (path) => {
-    return jp.value(stores, path)
-  }
-  const setValue = (path, newValue) => {
-    return jp.value(stores, path, newValue)
-  }
-  const doAction = (path, payload) => {
-    const func = jp.value(stores, path)
-    if (typeof func === 'function') func(payload, stores)
-  }
 
   // Loops through all the stores and runs their Dehydrate.
   // Meta store has unique behavior which shouldn't be modified.
@@ -97,9 +85,6 @@ export const useAppStore = defineStore('app', () => {
   return {
     ...stores,
     storeRegistry,
-    getValue,
-    setValue,
-    doAction,
     dehydrateStore,
     hydrateStore,
     setPermissions,
