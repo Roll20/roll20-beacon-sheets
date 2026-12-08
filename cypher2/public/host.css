@@ -66,6 +66,27 @@
   padding-top: 0.25rem;
   margin-top: 0.25rem;
 }
+.cypher-roll__rerolled {
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+.cypher-roll__reroll {
+  display: none;
+  min-height: 24px;
+  margin-top: 0.35rem;
+  padding: 0 0.6rem;
+  font: inherit;
+  font-size: 0.8rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #7b5cd6;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.message.you .cypher-roll__reroll {
+  display: inline-block;
+}
 
 .cypher-item {
   border: 1px solid #7b5cd6;
@@ -97,8 +118,10 @@
 }
 
 html.dark .cypher-roll,
+html.dark .cypher-roll__reroll,
 html.dark .cypher-item,
 html[data-theme=dark] .cypher-roll,
+html[data-theme=dark] .cypher-roll__reroll,
 html[data-theme=dark] .cypher-item {
   border-color: #9c86ee;
 }

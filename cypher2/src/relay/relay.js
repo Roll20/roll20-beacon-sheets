@@ -13,6 +13,8 @@ import {
 import { reactive, ref, watch, nextTick, shallowRef, computed } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import { tokenBars, computedPools, computedHealth, TOKEN_BAR_UPDATE_ID } from './tokenBars.js'
+import { rerollAction } from './rerollAction.js'
+import { REROLL_ACTION } from '@/rollTemplates/reroll.js'
 
 /* 
 This is the configuration for the relay. It defines the handlers and actions that the sheet will use.
@@ -43,8 +45,8 @@ export const relayConfig = {
     onDragOver,
     onDropOver
   },
-  // Refer to our advanced example sheet on how to setup actions and computed properties.
-  actions: {},
+  // Chat-card buttons call these by name (data-sheet-action). Each runs headless.
+  actions: { [REROLL_ACTION]: rerollAction },
   computed: tokenBars
 }
 

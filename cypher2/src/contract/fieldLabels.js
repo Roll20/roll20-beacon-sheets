@@ -5,7 +5,7 @@ import { formatError, formatPath, supportedVersionsPhrase } from './validation.j
 // Pure: no Vue, no Pinia, no DOM. The creature panel does not use this module.
 
 // Visible list titles (ItemList titles in the segment components).
-const LISTS = {
+export const LISTS = {
   skills: 'Skills',
   abilities: 'Abilities',
   attacks: 'Attacks',
@@ -18,7 +18,7 @@ const LISTS = {
 }
 
 // Top-level fields and containers, named as the sheet shows them (SheetHeader microlabels).
-const TOP = {
+export const TOP = {
   schemaVersion: 'Schema version',
   kind: 'File kind',
   name: 'Character name',
@@ -51,7 +51,7 @@ const TOP = {
   ...LISTS
 }
 
-const SENTENCE = {
+export const SENTENCE = {
   descriptor: 'Descriptor',
   secondDescriptor: 'Second descriptor',
   type: 'Type',
