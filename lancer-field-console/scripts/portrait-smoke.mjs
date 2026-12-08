@@ -1,0 +1,93 @@
+import { createServer } from 'vite';
+import { chromium, expect } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
+
+// Own a temporary server and isolated browser; neither survives the check.
+const server = await createServer({ mode: 'development', server: { host: '127.0.0.1', port: 0 } });
+let browser;
+try {
+  await server.listen();
+  const { readCharacter, importCharacter } = await server.ssrLoadModule('/src/domain/importer.ts');
+  const { pilotExample } = await server.ssrLoadModule('/src/data/examples.ts');
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 960 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(server.resolvedUrls.local[0]);
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width = 400; canvas.height = 600;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#263850'; ctx.fillRect(0, 0, 400, 600);
+    ctx.fillStyle = '#b75360'; ctx.fillRect(80, 40, 240, 240);
+    ctx.fillStyle = '#f2eded'; ctx.font = '32px sans-serif'; ctx.fillText('PORTRAIT', 112, 177);
+    ctx.fillStyle = '#8eb6bf'; ctx.fillRect(130, 320, 140, 240);
+    return canvas.toDataURL('image/png');
+  });
+  const raw = readCharacter(JSON.stringify(pilotExample));
+  raw.img = { cloud_portrait: image }; raw.mechs[0].img = { cloud_portrait: image };
+  const doc = importCharacter(raw, [], { mechIndex: 0, loadoutIndex: 0, choices: {} }).document;
+  const [pilotId, mechId] = doc.actors.map(a => a.id);
+  await page.evaluate(doc => localStorage.setItem('lancer-beacon.v1', JSON.stringify(doc)), doc);
+  await page.reload({ waitUntil: 'networkidle' });
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('lancer-beacon.v1')));
+  const zoom = page.getByRole('slider', { name: 'Portrait zoom', exact: true });
+  const vertical = page.getByRole('slider', { name: 'Portrait vertical position', exact: true });
+  await page.getByRole('button', { name: 'Adjust portrait' }).click();
+  await zoom.focus(); await zoom.press('End');
+  await vertical.focus(); await vertical.press('Home');
+  expect((await saved()).state[mechId].portraitCrop).toBeUndefined();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Adjust portrait' }).click();
+  await expect(zoom).toHaveValue('1'); await expect(vertical).toHaveValue('50');
+  await zoom.focus(); await zoom.press('End');
+  const rect = await page.locator('.portrait-frame').boundingBox();
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await page.mouse.down(); await page.mouse.move(rect.x + rect.width / 2 + 35, rect.y + rect.height / 2 + 25, { steps: 5 }); await page.mouse.up();
+  expect(Number(await vertical.inputValue())).toBeLessThan(50);
+  await page.getByRole('button', { name: 'Save crop' }).click();
+  await expect.poll(async () => (await saved()).state[mechId].portraitCrop?.zoom).toBe(4);
+  const mechCrop = (await saved()).state[mechId].portraitCrop;
+  await page.locator('.actor-nav button').first().click();
+  await page.getByRole('button', { name: 'Adjust portrait' }).click();
+  await expect(zoom).toHaveValue('1');
+  await vertical.focus(); await vertical.press('Home');
+  await page.getByRole('button', { name: 'Save crop' }).click();
+  await expect.poll(async () => (await saved()).state[pilotId].portraitCrop?.y).toBe(0);
+  expect((await saved()).state[mechId].portraitCrop).toEqual(mechCrop);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Adjust portrait' }).click();
+  await expect(zoom).toHaveValue('4');
+  await page.getByRole('button', { name: 'Reset crop' }).click();
+  await expect(zoom).toHaveValue('1'); await expect(vertical).toHaveValue('50');
+  await page.getByRole('button', { name: 'Save crop' }).click();
+  await expect.poll(async () => (await saved()).state[mechId].portraitCrop?.zoom).toBe(1);
+  await page.getByRole('button', { name: 'Adjust portrait' }).click();
+  await zoom.focus(); await zoom.press('Home');
+  await expect(zoom).toHaveValue('0.01');
+  const expectFullImage = async () => {
+    await expect.poll(() => page.locator('.portrait-frame').evaluate(frame => {
+      const img = frame.querySelector('img').getBoundingClientRect(), box = frame.getBoundingClientRect();
+      return { fits: img.width <= frame.clientWidth + 1 && img.height <= frame.clientHeight + 1,
+        centered: Math.abs((img.left + img.right) / 2 - (box.left + box.right) / 2) < 1 && Math.abs((img.top + img.bottom) / 2 - (box.top + box.bottom) / 2) < 1 };
+    })).toEqual({ fits: true, centered: true });
+  };
+  await expectFullImage();
+  await page.getByRole('button', { name: 'Fit full image' }).click();
+  await expectFullImage();
+  await page.getByRole('button', { name: 'Save crop' }).click();
+  await expect.poll(async () => (await saved()).state[mechId].portraitCrop?.fit).toBe(true);
+  await page.reload({ waitUntil: 'networkidle' });
+  await expectFullImage();
+  await page.getByRole('button', { name: 'Adjust portrait' }).click();
+  await mkdir('artifacts', { recursive: true });
+  await page.locator('.portrait-editor').screenshot({ path: 'artifacts/portrait-editor.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.portrait-frame')).toBeVisible();
+  await expect(zoom).toBeVisible();
+  await expectFullImage();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await page.locator('.portrait-editor').screenshot({ path: 'artifacts/portrait-editor-mobile.png' });
+  expect(errors).toEqual([]);
+  console.log('Portrait checks passed: zoom in/out, centered full-image fit across reload and resize, dragging, cancel, separate pilot/mech crops, persistence, reset, mobile layout, light theme.');
+} finally { if (browser) await browser.close(); await server.close(); }

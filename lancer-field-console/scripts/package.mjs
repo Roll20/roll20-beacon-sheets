@@ -1,0 +1,12 @@
+import { copyFile, writeFile, mkdir } from 'node:fs/promises';
+import { writeNotices } from './notices.mjs';
+const out = process.argv[2] || 'dist';
+await copyFile('sheet.json', `${out}/sheet.json`);
+await copyFile('public/host.css', `${out}/host.css`);
+await copyFile('preview.png', `${out}/preview.png`);
+await copyFile('LICENSE', `${out}/LICENSE`);
+await copyFile('THIRD_PARTY.md', `${out}/THIRD_PARTY.md`);
+await mkdir(`${out}/licenses`, { recursive: true });
+for (const font of ['inter', 'barlow-condensed', 'ibm-plex-mono']) await copyFile(`node_modules/@fontsource/${font}/LICENSE`, `${out}/licenses/${font}.txt`);
+await writeNotices(out);
+await writeFile(`${out}/index.html`, '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./sheet.css"></head><body><div id="app"></div><script type="module" src="./sheet.js"></script></body></html>');

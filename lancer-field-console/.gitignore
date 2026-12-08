@@ -1,0 +1,6 @@
+node_modules/
+dist/
+artifacts/
+.env.local
+private-fixtures/
+fixtures/europa-cega.lcp
