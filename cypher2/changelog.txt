@@ -18,6 +18,21 @@ Cypher System 2 Character Sheet - Changelog
   ticked. The list says so before you confirm.
 - With every group ticked, an import replaces the whole sheet, as before.
 
+2026-12-07
+- Roll cards in chat now have a Reroll button, for when you spend XP to reroll.
+  Click it and the sheet rolls again and posts a new card that keeps the better
+  die, with a line listing every roll so far, for example "Rerolled: 5, 6 (kept
+  6)". The new card has its own Reroll button, so you can keep going and keep
+  the best of them all.
+- Pool rolls, task and attack rolls, and recovery rolls all have the button. An
+  automatic success has nothing to reroll, so it has none.
+- Only the player who rolled sees the button, and only someone who can edit the
+  character can use it. The sheet does not take the XP for you; take it off
+  yourself.
+- A rerolled task or attack card shows every line of the original worked out
+  from the kept die, except the lines about what was spent: Pool, Luck, Stress,
+  and the reminder when a Pool runs out. Nothing is spent again on a reroll.
+
 2026-12-02
 - Wounds now hinder your rolls on their own. When you open the roll dialog, a
   Wound hindrance control is already set from the wounds you have marked: one

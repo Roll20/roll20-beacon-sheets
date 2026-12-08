@@ -79,6 +79,36 @@
     padding-top: 0.25rem;
     margin-top: 0.25rem;
   }
+  // Which dice a reroll rolled and kept (ddd-fogl). Detail-weight, like the eases and
+  // spend lines.
+  &__rerolled {
+    font-size: 0.8rem;
+    opacity: 0.85;
+  }
+  // The Reroll button (ddd-fogl). Hidden here and shown by the .message.you rule below,
+  // so only the roller sees it. Small and secondary, in the card's own border colour so
+  // it adds no new colour pair, at the sheet's 24px minimum hit height (ddd-idra).
+  &__reroll {
+    display: none;
+    min-height: 24px;
+    margin-top: 0.35rem;
+    padding: 0 0.6rem;
+    font: inherit;
+    font-size: 0.8rem;
+    color: inherit;
+    background: transparent;
+    border: 1px solid #7b5cd6;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+}
+
+// Roll20 adds class `you` to the .message elements the viewer sent (probe, game
+// 21847572, 2026-12-07), so the Reroll button shows on the roller's screen only. This
+// is visibility, not permission: the sheet action refuses a click from anyone without
+// edit rights on the character, whatever they can see.
+.message.you .cypher-roll__reroll {
+  display: inline-block;
 }
 
 // The item card (item-contents spec §4). A sibling of .cypher-roll, not a variant:
@@ -130,6 +160,7 @@
 html.dark,
 html[data-theme='dark'] {
   .cypher-roll,
+  .cypher-roll__reroll,
   .cypher-item {
     border-color: #9c86ee;
   }

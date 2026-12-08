@@ -12,6 +12,7 @@ import { interpretStatRoll, interpretGuidedRoll, easedSteps, effortCost, rawEffo
 import { guidedRollTemplateData } from '@/rollTemplates/guidedCard.js'
 import { recoveryRollTemplateData } from '@/rollTemplates/recoveryCard.js'
 import { itemCardTemplateData } from '@/rollTemplates/itemCard.js'
+import { encodeRerollArgs } from '@/rollTemplates/reroll.js'
 // Contract data, locked to the v3 schema by components/__tests__/contract-enums.test.js,
 // which is where every stored enum already lives. enums.js imports nothing, so there is no
 // cycle back into the stores.
@@ -250,7 +251,10 @@ const sheetStore = () => {
     const { results, messageId } = await dispatchRef.value.roll({ rolls: { [statName]: '1d20' } })
     const die = results[statName].results.rolls[0].results[0]
     const stat = statName.charAt(0).toUpperCase() + statName.slice(1)
-    return post(createRollTemplate({ statRoll: { stat, ...interpretStatRoll(die) } }), { messageId })
+    return post(createRollTemplate({
+      statRoll: { stat, ...interpretStatRoll(die) },
+      reroll: encodeRerollArgs({ k: 'stat', key: statName, stat, dice: [die] })
+    }), { messageId })
   }
 
   // Recovery roll (ddd-5v9; tier inference dropped by ddd-4uhf): recoveries
@@ -279,7 +283,8 @@ const sheetStore = () => {
     const { results, messageId } = await dispatchRef.value.roll({ rolls: { recovery: '1d6' } })
     const die = results.recovery.results.rolls[0].results[0]
     return post(createRollTemplate({
-      recoveryRoll: recoveryRollTemplateData({ die, bonus, luck: luckSnapshot })
+      recoveryRoll: recoveryRollTemplateData({ die, bonus, luck: luckSnapshot }),
+      reroll: encodeRerollArgs({ k: 'recovery', bonus, luck: luckSnapshot, dice: [die] })
     }), { messageId })
   }
 
@@ -845,18 +850,26 @@ const sheetStore = () => {
     // `emptied` joins them for the same reason and is never inferred from shownAfter:
     // each branch answers "was it above 0 before this deduction and 0 after" for
     // itself, so a branch that forgets defaults to no nudge rather than a wrong one.
-    const cardFor = (interp, { refunded = false, shownAfter = poolAfter, shownMax = poolMax, emptied = false, shownStress = stressAfter, shownLuck = luckAfter } = {}) => createRollTemplate({
-      guidedRoll: guidedRollTemplateData({
+    //
+    // The card's inputs are built once and feed both the card and its Reroll button
+    // (ddd-fogl), so a reroll rebuilds from exactly what this card printed. An automatic
+    // success has no die to reroll, and the template leaves its button off.
+    const cardFor = (interp, { refunded = false, shownAfter = poolAfter, shownMax = poolMax, emptied = false, shownStress = stressAfter, shownLuck = luckAfter } = {}) => {
+      const card = {
         statLabel, skill, attack, initiative, assets, effortLevels: levels, damageEffortLevels: damageLevels,
-        interp, cost, rawCost, edge, poolAfter: shownAfter, poolMax: shownMax, refunded,
+        cost, rawCost, edge, poolAfter: shownAfter, poolMax: shownMax, refunded,
         damageTrack: trackOn, emptied, surchargeTotal, stressRule,
         stressHindrance: hindrance, situationalHindrance: situational, woundHindrance: woundsHinder, armorHindered: armor, burnedStress: burn,
         stressAfter: shownStress,
         // `poolCost`, never `cost`: the stat Pool's share is what left the Pool, and a
         // card claiming the whole cost is the defect these four inputs exist to fix.
         poolCost, luckCharged, luckAfter: shownLuck, luckLabel
+      }
+      return createRollTemplate({
+        guidedRoll: guidedRollTemplateData({ ...card, interp }),
+        reroll: encodeRerollArgs({ k: 'guided', key: stat, eased: interp.eased, difficulty: interp.difficulty, card, dice: [interp.die] })
       })
-    })
+    }
 
     if (diff !== null && Math.max(0, diff - eased) === 0) {
       const interp = { die: null, beats: null, special: null, eased, difficulty: diff, effective: 0, success: true, autoSuccess: true }
