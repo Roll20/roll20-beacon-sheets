@@ -34,7 +34,9 @@ published by **Monte Cook Games**. Built with Vue 3, Pinia, and the Beacon SDK.
   recoveries remaining, cyphers carried against the limit, XP, Story XP,
   resource points, tier, effort, superhero rank and an NPC's health. Sixteen
   accept an edit typed into the bubble; five are read-only
-- Import and export of character data, and of NPC creature stat blocks
+- Import and export of character data, and of NPC creature stat blocks. An
+  import lists what it would change and lets the player choose which parts to
+  bring in, so a levelled-up copy can update a character without undoing play
 - Genre skins configurable from the sheet's settings
 - Drag a page from the Cypher compendium onto the sheet to add an ability,
   skill, cypher, artifact or piece of equipment as a new row

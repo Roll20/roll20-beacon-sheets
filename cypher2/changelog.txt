@@ -1,6 +1,23 @@
 Cypher System 2 Character Sheet - Changelog
 ============================================
 
+2026-12-08
+- Importing a character now lets you choose what to bring in. The import
+  confirmation lists six groups: Identity, Advancement, Vitals, Gear,
+  Abilities and skills, and Background and notes. Each group shows exactly
+  what it would change on your sheet, and you can untick any group you want
+  to leave as it is.
+- Vitals is what changes in play: points in your Pools and Luck Pool, marked
+  wounds, used recovery rolls, your place on the damage track, Stress, and
+  your armor. If you have spent points, marked a wound, used a recovery, moved
+  down the damage track, gained Stress or put armor on, Vitals starts
+  unticked. So bringing in a levelled-up copy of your character mid-session
+  updates your maximums, Edge, abilities and gear, and keeps what you have
+  spent.
+- A file with no Luck Pool or no shield removes yours when Advancement is
+  ticked. The list says so before you confirm.
+- With every group ticked, an import replaces the whole sheet, as before.
+
 2026-12-02
 - Wounds now hinder your rolls on their own. When you open the roll dialog, a
   Wound hindrance control is already set from the wounds you have marked: one
