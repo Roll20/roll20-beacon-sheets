@@ -2,6 +2,7 @@
 # Sheet source code has no code owner and follows main's normal review rule.
 
 /.github/ @Roll20/beacon-devs
+/approved.yaml @Roll20/beacon-devs
 **/package.json @Roll20/beacon-devs
 **/package-lock.json @Roll20/beacon-devs
 **/.npmrc @Roll20/beacon-devs
