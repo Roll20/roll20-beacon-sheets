@@ -7,7 +7,7 @@ import { DEFAULT_CHARACTER_NAME } from '@/stores/index.js'
 // beacon-mapping §3.2).
 const plain = (value) => JSON.parse(JSON.stringify(value))
 
-const stripRow = (row) => {
+export const stripRow = (row) => {
   const { _id, arrayPosition, ...rest } = row
   return plain(rest)
 }

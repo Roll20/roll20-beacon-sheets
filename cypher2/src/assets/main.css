@@ -1270,6 +1270,11 @@
 
 .import__alert { border: var(--cy-geo-rule) solid var(--cy-warn); color: var(--cy-warn); border-radius: var(--cy-geo-corner); padding: 0.5rem; margin: 0.5rem 0; }
 .import__confirm { border: var(--cy-geo-rule) solid var(--cy-accent); border-radius: var(--cy-geo-corner); padding: 0.5rem; margin: 0.5rem 0; }
+/* ddd-c3e4. The groups an import brings in. Each change list sits under its checkbox,
+   indented past the box so the lines read as that group's. */
+.import__sections { border: 0; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.5rem; }
+.import__section { display: grid; gap: 0.15rem; }
+.import__changes { margin: 0 0 0 1.75rem; padding: 0; list-style: none; font-size: 0.8rem; color: var(--cy-muted); }
 /* .export__alert carries .import__alert too — same treatment by design, so it
    needs no rule of its own. Transient copy feedback reads as quiet status
    until it's a failure, which escalates to the warn colour. */
