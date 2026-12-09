@@ -1,10 +1,10 @@
-# Lancer Field Console — Beacon alpha
+# Lancer Field Console — Beacon sheet
 
 A COMP/CON-style Roll20 play sheet for native v3 pilots, a selected mech/loadout, and standard NPC units. Includes homebrew LCP resolution, character and combat views, dark/light themes, manual resources, checks, attacks, damage, and safe reimport.
 
-**Status:** alpha prepared for a draft private-test submission. The maintainer has exercised imports, portraits, and chat rolls in the Roll20 sandbox; permissions, token synchronization, multi-client updates, and hosted deployment still need validation. Automated adapter tests use a mocked host. This is not a full COMP/CON port or a complete LANCER rules engine.
+**Status:** submitted for public-release review as an unofficial community sheet. The initial submission was merged and its deployment succeeded on 8 December 2026; public availability requires Roll20 approval and catalog access. See [release validation](docs/VALIDATION.md) for automated checks, maintainer-reported sandbox results, and remaining verification limits. This is a play sheet, not a full COMP/CON port or a complete LANCER rules engine.
 
-## Open the prototype
+## Run locally
 
 Requires Node 24 (tested) and npm. From this directory:
 
@@ -96,7 +96,7 @@ npm run build
 
 `dist/` contains `sheet.js`, `sheet.css`, `host.css`, `sheet.json`, `preview.png`, bundled font assets, and license notices. `dist/index.html` is a connection-check wrapper; opening it outside Roll20 will wait for the host. Use `npm run dev` for standalone offline preview.
 
-Follow [Roll20's private test-release process](https://roll20.github.io/beacon-docs/docs/gettingstarted/releasing-a-sheet/). See `docs/PRIVATE_PLAYTEST.md` for the submission details and live acceptance checklist. A draft submission does not deploy the sheet or grant tester access.
+Follow [Roll20's public-release process](https://roll20.github.io/beacon-docs/docs/gettingstarted/releasing-a-sheet/#releasing-a-final-version). See [PUBLIC_RELEASE.md](docs/PUBLIC_RELEASE.md) for the release request and live regression checklist. The requested listing is **Lancer Field Console**, shortname `lancerfieldconsole`, for all users of Roll20 Tabletop and Roll20 Characters. Successful deployment does not by itself confirm public catalog availability.
 
 ## Verify changes
 
@@ -118,7 +118,7 @@ Browser checks use an isolated, headless Google Chrome profile through Playwrigh
 
 Tests cover native pilot and NPC-shaped exports, HASE/grit calculations, tiered NPC weapons, the local Europa/CEGA LCP, conflicts, missing content, reimports, resource independence, invalid data, dice formulas, persistence, and a mocked Beacon host. Browser checks cover the import flow, resource persistence after reload, reimport, roll previews, replacement confirmation, malformed JSON, and narrow screens. Screenshots are written to `artifacts/`.
 
-A real pilot export was privately inspected during portrait troubleshooting. It is not included in this repository or its preview. Additional real-build comparisons remain part of private acceptance testing. Visual comparison covers COMP/CON's public theme and roster, not pixel-for-pixel matching of every screen.
+A real pilot export was inspected during portrait troubleshooting. It is not included in this repository or its preview. Additional real-build comparisons remain part of the live regression checklist. Visual comparison covers COMP/CON's public theme and roster, not pixel-for-pixel matching of every screen.
 
 ## Project structure
 

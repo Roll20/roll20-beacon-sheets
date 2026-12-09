@@ -1,6 +1,12 @@
-# Release validation — 5 December 2026
+# Release validation
 
-## Clean release checkout
+## Public-release update — 9 December 2026
+
+This update changes release documentation, sheet listing instructions/tags and the version label in the footer. It requests public-release review of the existing implementation. `npm test` passed with **92 passed, 1 skipped**; `npm run build` passed TypeScript checking and the production build; `node scripts/check-release.mjs` verified metadata, required outputs, 107 dependency notices, 10 font references, badge and credits. The existing Vite bundle-size advisory remains. The browser results below are from the 5 December implementation checks; no fresh live multiplayer verification is claimed for this documentation/metadata update.
+
+## Baseline validation — 5 December 2026
+
+### Clean release checkout
 
 - Node 24; locked installation uses `npm ci --ignore-scripts`, matching the upstream deployment workflow.
 - Unit tests: **92 passed, 1 skipped**. The skipped test requires a private campaign LCP that is deliberately absent from this source submission.
@@ -27,14 +33,14 @@ Manual use trackers (5 December): unit coverage includes explicit frequency pars
 
 The initial lockfile audit reported five findings (three moderate, two critical). The critical findings were in development test dependencies. Vitest was updated to 4.1.12; Beacon SDK remains 0.2.3 with a scoped override of its pinned sanitize-html dependency to 2.18.2. The updated installation reports **zero known npm audit vulnerabilities**. This is a registry advisory check, not a guarantee against undiscovered issues.
 
-The build collects notices for the installed production dependency tree, including fonts, into a combined text file and per-package files. The published SDK declares ISC but omits a separate notice; the included supplemental notice records this fact and standard terms. Maintainer confirmation of any additional SDK attribution remains a draft release item.
+The build collects notices for the installed production dependency tree, including fonts, into a combined text file and per-package files. The published SDK declares ISC but omits a separate notice; the included supplemental notice records this fact and standard terms. PR #187 was approved with these notices; no additional SDK notice text has been recorded here.
 
 ## User-reported live sandbox evidence
 
-The maintainer exercised a real pilot import, portraits and chat rolls in Roll20. That evidence is separate from automated tests, which use a mocked Beacon host. The latest dependency build still needs a live sandbox check. Permissions, whispers, token updates, multi-client synchronization and private hosted deployment remain unverified; use PRIVATE_PLAYTEST.md rather than assuming local checks prove those paths.
+The maintainer reported completing the live sandbox checklist in [PR #187](https://github.com/Roll20/roll20-beacon-sheets/pull/187), including pilot/NPC comparisons, permissions, GM whispers, save/reopen, token synchronization, reimport/reset and multi-client checks. These user-reported results are separate from automated tests using a mocked Beacon host. The feature-specific live limitations recorded above remain historical limits of the automated checks; detailed live results for later combat, tooltip and use-tracker updates have not been recorded here. Use the regression checklist in [PUBLIC_RELEASE.md](PUBLIC_RELEASE.md) for subsequent live verification.
 
 ## Distribution checks
 
 The deployment build and `node scripts/check-release.mjs` passed with representative VITE_SHEET_PATH / VITE_SHEET_SHORT_NAME settings. Required filenames, source/output metadata equality, 107 dependency notices, 10 font references, the badge URL and required credit text were verified. Vite's single-bundle size advisory is expected; no paid database or private fixture is distributed.
 
-No hosted deployment or player access has been claimed.
+PR #187 was merged on 8 December 2026. Its [GitHub Actions build and deployment](https://github.com/Roll20/roll20-beacon-sheets/actions/runs/48145554524) succeeded, and `lancerfieldconsole` is registered in upstream `approved.yaml`. This confirms uploaded build assets, not public catalog visibility or individual account access. Public availability is requested in the follow-up release PR.
