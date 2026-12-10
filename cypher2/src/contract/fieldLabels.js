@@ -114,15 +114,12 @@ export const PLACES = Object.freeze({
   notes: 'Notes & Background'
 })
 
-// Paths nothing on the sheet can edit, so an export line names no place. secondDescriptor
-// and secondFocus are display-only, import-only by owner ruling ddd-5vb.
+// Paths nothing on the sheet can edit, so an export line names no place.
 export const NO_EDITOR_PATTERNS = [
   'schemaVersion',
   'kind',
   'armor',
   'portraitUrl',
-  'sentence/secondDescriptor',
-  'sentence/secondFocus',
   // schemaVersion 3 (ddd-xrug). Phase 3 removed stress and wearingArmor, which are now
   // edited in the Stress column, and phase 2 removed the broad 'luck' entry: the panel
   // edits current and max, so those two name it. These three have no control behind them

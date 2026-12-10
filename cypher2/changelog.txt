@@ -1,6 +1,14 @@
 Cypher System 2 Character Sheet - Changelog
 ============================================
 
+2026-12-09
+- A second descriptor or second focus now has its own box, the same size as
+  the first and joined to it by "and". You can edit it like any other field,
+  and clearing it removes it.
+- To give a character a second descriptor or focus, click "+ and" in the
+  label line under the field.
+- On wide sheets, the labels under each field now end where the field ends.
+
 2026-12-08
 - Importing a character now lets you choose what to bring in. The import
   confirmation lists six groups: Identity, Advancement, Vitals, Gear,

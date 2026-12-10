@@ -6,7 +6,7 @@ published by **Monte Cook Games**. Built with Vue 3, Pinia, and the Beacon SDK.
 ## Features
 
 - Full character sentence (descriptor / type / focus, with optional species and
-  second descriptor/focus), tier, effort, XP, and pools with edge
+  an editable second descriptor and focus), tier, effort, XP, and pools with edge
 - Quick d20 pool rolls and a guided roller with skill selection, assets, a
   situational hindrance counter, effort spending (edge-aware), and live
   cost/ease preview
