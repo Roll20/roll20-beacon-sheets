@@ -64,6 +64,30 @@ describe('Beacon boundary (mock host, not live Roll20)', () => {
     expect((await adapter.roll(request)).detail).toContain('Individual dice unavailable');
     expect(harness.dispatch.post.mock.lastCall![0].content).toContain('<strong>17</strong>');
   });
+  it('posts one interpreted Structure result under the original 3D dice ID without changing resources', async () => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    harness.dispatch.roll.mockResolvedValue({ messageId: 'structure-dice', results: { result: { results: { result: 2, rolls: [{ sides: 6, dice: 2, results: [1, 1] }] } } } });
+    const damageContext = { kind: 'structure' as const, remaining: 2, maximum: 4, dice: 2 };
+    const result = await adapter.roll({ actor: 'Mech', title: 'Structure Damage', expression: '2d6', whisper: true, damageContext });
+    expect(result.total).toBe(2); expect(result.outcome?.title).toBe('Crushing Hit');
+    expect(harness.dispatch.roll).toHaveBeenCalledTimes(1);
+    expect(harness.dispatch.roll).toHaveBeenCalledWith({ rolls: { result: '2d6' } });
+    expect(harness.dispatch.post).toHaveBeenCalledTimes(1);
+    const post = harness.dispatch.post.mock.lastCall![0];
+    expect(post.messageId).toBe('structure-dice'); expect(post.options).toEqual({ whisper: 'gm' });
+    expect(post.content).toContain('Crushing Hit'); expect(post.content).toContain('Lowest die');
+    expect(harness.dispatch.update).not.toHaveBeenCalled();
+  });
+  it('does not guess or reroll Structure results when the host omits dice faces', async () => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    harness.dispatch.roll.mockResolvedValue({ messageId: 'missing-structure', results: { result: { results: { result: 2 } } } });
+    const result = await adapter.roll({ actor: 'Mech', title: 'Structure Damage', expression: '2d6', whisper: false, damageContext: { kind: 'structure', remaining: 2, maximum: 4, dice: 2 } });
+    expect(result.outcome?.title).toBe('Outcome unavailable');
+    expect(harness.dispatch.post.mock.lastCall![0].content).not.toContain('Crushing Hit');
+    expect(harness.dispatch.roll).toHaveBeenCalledTimes(1);
+    expect(harness.dispatch.post).toHaveBeenCalledTimes(1);
+    expect(harness.dispatch.update).not.toHaveBeenCalled();
+  });
   it('does not post or reroll on invalid totals or message IDs', async () => {
     const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
     for (const response of [null, { messageId: 'id', results: { result: { results: { result: Infinity } } } }, { results: { result: { results: { result: 14 } } } }, { messageId: ' ', results: { result: { results: { result: 14 } } } }]) {

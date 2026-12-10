@@ -1,5 +1,10 @@
 /* Chat lives outside the sheet iframe. Carry the sending sheet's palette with
    each card and override host theme colors only inside our own roll cards. */
+.lancer-roll .lancer-die--lowest { outline: 2px solid var(--lancer-chat-accent); outline-offset: 1px; }
+.lancer-roll .lancer-damage-outcome { padding: 0 16px 14px; color: var(--lancer-chat-text) !important; }
+.lancer-roll .lancer-damage-outcome b { color: var(--lancer-chat-text) !important; font-size: 15px; }
+.lancer-roll .lancer-damage-outcome p { margin: 7px 0; color: var(--lancer-chat-text) !important; font-size: 12px; }
+.lancer-roll .lancer-damage-outcome small { color: var(--lancer-chat-text) !important; font-size: 11px; }
 .lancer-roll {
   --lancer-chat-bg: #222d3e;
   --lancer-chat-text: #edf0f8;

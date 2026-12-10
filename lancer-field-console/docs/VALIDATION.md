@@ -1,5 +1,11 @@
 # Release validation
 
+## Damage & Structure update
+
+Unit tests: **104 passed, 1 skipped**. New tests cover total missing Structure, zero-dice and destroyed-state guards, NPC maxima, terminal losses, invalid pools, every Structure outcome including multiple 1s, Trauma categories, Hull check thresholds, pilot survival, snapshot context, missing/partial/inconsistent dice, preview parity and interpreted chat cards. Mock Beacon checks verify one roll/one post under the original dice ID, GM whisper options, and no resource writes or automatic rerolls.
+
+`node scripts/damage-smoke.mjs` passed: rules and delayed help, Structure/Trauma/Hull/survival controls, unchanged character data, modifier isolation, roll-time context after a manual resource change, pilot/NPC variants, read-only access, collapse/reload persistence and dark/light desktop/390px layouts. Chat, section and general import smoke regressions also passed. Build/typecheck and release packaging checks passed with the existing bundle-size advisory. These are local and mocked-host checks; live Roll20 3D animation and cross-client chat remain to be checked.
+
 ## Public-release update — 9 December 2026
 
 This update changes release documentation, sheet listing instructions/tags and the version label in the footer. It requests public-release review of the existing implementation. `npm test` passed with **92 passed, 1 skipped**; `npm run build` passed TypeScript checking and the production build; `node scripts/check-release.mjs` verified metadata, required outputs, 107 dependency notices, 10 font references, badge and credits. The existing Vite bundle-size advisory remains. The browser results below are from the 5 December implementation checks; no fresh live multiplayer verification is claimed for this documentation/metadata update.

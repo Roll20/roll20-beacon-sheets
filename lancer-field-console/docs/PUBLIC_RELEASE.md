@@ -51,6 +51,7 @@ This reusable checklist guides future checks; unchecked entries are not a fresh 
 - [ ] Reopen and reimport to verify action history/context persists. Check another authorized client's updates and that Undo does not overwrite newer tracking. Read-only players can collapse sections but cannot spend actions or roll.
 - [ ] Check Limited and frequency-use boxes on pilot/mech/NPC and rule cards, including another authorized client's updates. Checked means spent; turning or starting a new activation must not reset the boxes. Verify backup/reimport preservation and read-only controls.
 - [ ] Check popped-out windows and representative Roll20 sheet sizes.
+- [ ] Verify Structure, Trauma, Hull and pilot-survival rolls show individual dice and the correct consequence in chat, preserving the GM whisper setting and 3D dice association. Confirm they never spend resources or actions, including on a one-Structure NPC, and that incomplete dice leave the outcome unresolved.
 - [ ] Roll20 confirms any additional Beacon SDK copyright attribution (npm declares ISC but provides no separate notice).
 
 ## After Roll20 approval/deployment

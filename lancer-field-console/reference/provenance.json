@@ -53,6 +53,10 @@
     "retrievedOn": "2026-12-05",
     "changes": "Retain id, name, type and effects. Lookup accepts standard names and IDs; unrecognized custom conditions receive an explicit missing-description message."
   },
+  "damageRules": {
+    "references": ["LANCER Core Book pp. 49, 80, 280–281", "https://github.com/massif-press/lancer-data/blob/master/lib/tables.json", "https://lancer-faq.netlify.app/"],
+    "changes": "Authored rule summaries and outcome interpretation in domain/damage.ts and DamageConsole.vue; no rulebook PDF or new compendium dataset is bundled."
+  },
   "visualReference": "COMP/CON v3.0.10 public home and roster; isolated unsigned-in browser",
   "fixtures": "Synthetic native-v3-shaped exports. Optional private campaign LCP tests skip when the fixture is absent. A real pilot export was privately inspected during portrait troubleshooting and is not distributed.",
   "badge": {

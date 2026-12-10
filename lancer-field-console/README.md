@@ -37,6 +37,8 @@ Cards show **uses spent** checkboxes for Limited charges and explicit action fre
 
 ### Combat action console
 
+The **Combat** tab also includes **Damage & Structure**, directly below Combat State. The **Structure Check** card contains its title and **Roll Structure** button, including the dice count. Reduce the Structure counter before rolling. The dice count equals maximum Structure minus current Structure: 4/4 shows 0d6, 3/4 rolls 1d6, 2/4 rolls 2d6, and 1/4 rolls 3d6. At full Structure or zero Structure, the button retains the dice count but is disabled. It displays the lowest die and checks for multiple 1s. Results appear below the check and rules cards and in the Field Console chat card, with Trauma or Hull follow-up buttons when needed. Structure/Trauma/survival dice ignore Accuracy, Difficulty, Modifier, Critical and Overkill; the Hull follow-up uses the normal check modifiers and succeeds on 10+. These rolls never spend actions or change HP, Structure, conditions, equipment or use counts. Follow the displayed overflow and equipment-exception rules manually. NPCs use their imported Structure maximum; a loss leaving zero Structure needs no roll. Pilots instead see **Damage & Survival** and the Down and Out table. Results retain their roll-time Structure context even if counters change afterward. Section results are local to the open panel and reset on actor/view changes; posted chat remains available. Read-only viewers can read the rules and collapse the section but cannot roll. Missing or inconsistent d6 faces leave the outcome unresolved rather than guessed or automatically rerolled. Feature exceptions and overheating remain manual.
+
 The **Combat** tab has a collapsible action console below statistics and roll modifiers. Quick actions spend one slot; full actions spend two. Repeat actions, spent budgets, known timing restrictions and weapon-selection problems produce warnings without blocking play. Player pilots and their selected mech share one action pool. NPCs have their own pool and use the imported activation allowance, with separate NPC action and tech options and no automatic player mount follow-ups.
 
 Click **Boost** or another simple action to record it. **Skirmish**, **Barrage**, **Fight**, **Overwatch**, and tech actions open a selector. Choose primary weapons and any player-mech auxiliary follow-up, then begin the action. Clicking a weapon card's **Attack** also opens this flow; when that weapon already belongs to the active action, it rolls directly. Attack and damage rolls inside the recorded action do not spend additional slots, including repeated rolls for area attacks. Failed rolls/posts do not automatically refund actions or reroll. Imported feature **Use** buttons use their exported activation timing; missing or unusual timing can be adjusted explicitly.
@@ -111,6 +113,7 @@ node scripts/action-smoke.mjs
 node scripts/tooltip-smoke.mjs
 node scripts/chat-smoke.mjs
 node scripts/equipment-smoke.mjs
+node scripts/damage-smoke.mjs
 node scripts/check-release.mjs
 ```
 

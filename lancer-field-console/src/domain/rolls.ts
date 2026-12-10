@@ -1,8 +1,9 @@
-export interface RollRequest { title: string; expression: string; actor: string; callsign?: string; whisper: boolean; theme?: 'dark' | 'light' }
+import { resolveDamageRoll, type DamageRollContext, type DamageOutcome } from './damage';
+export interface RollRequest { title: string; expression: string; actor: string; callsign?: string; whisper: boolean; theme?: 'dark' | 'light'; damageContext?: DamageRollContext }
 export interface DieFace { value: number; discarded?: boolean }
 export interface DiceGroup { label: string; sides: number; faces: DieFace[]; note?: string }
 export interface DiceBreakdown { groups: DiceGroup[]; modifiers: number[]; unavailable: boolean }
-export interface RollResult extends RollRequest { total: number; detail: string; offline: boolean; dice?: DiceBreakdown }
+export interface RollResult extends RollRequest { total: number; detail: string; offline: boolean; dice?: DiceBreakdown; outcome?: DamageOutcome }
 interface Term { sign: number; count: number; sides: number; keep?: number; reroll: boolean; flat?: number }
 
 export function parseExpression(input: string): Term[] {
@@ -50,7 +51,7 @@ export function previewRoll(request: RollRequest, random = Math.random): RollRes
     groups.push({ sides: t.sides, dice: t.count, results: dice });
   }
   const dice = diceBreakdown(request.expression, groups);
-  return { ...request, total, dice, detail: describeDice(dice), offline: true };
+  return { ...request, total, dice, detail: describeDice(dice), offline: true, outcome: resolveDamageRoll(request.damageContext, dice, total) };
 }
 
 // Accept only Beacon's documented grouped results. Do not infer missing faces
