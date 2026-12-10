@@ -1,4 +1,5 @@
 <script setup>
+import { nextTick, reactive, ref } from 'vue'
 import { useMetaStore } from '@/stores/metaStore.js'
 import { useSheetStore } from '@/stores/sheetStore.js'
 import { clampInt, syncClamped } from '@/utility/clamp.js'
@@ -7,6 +8,25 @@ const meta = useMetaStore()
 const sheet = useSheetStore()
 
 const emit = defineEmits(['open-settings'])
+
+// The second descriptor and second focus (ddd-y21v). A box shows when its field holds a
+// value, or while the player is in it, so clearing it does not pull it out from under the
+// caret. Leaving it empty folds it back into the "+ and" button.
+const SECOND_KEYS = { descriptor: 'secondDescriptor', focus: 'secondFocus' }
+const opened = reactive({ descriptor: false, focus: false })
+const secondInputs = { descriptor: ref(null), focus: ref(null) }
+const secondDescriptorInput = secondInputs.descriptor
+const secondFocusInput = secondInputs.focus
+
+const secondShown = (which) => Boolean(sheet.sentence[SECOND_KEYS[which]]) || opened[which]
+
+const openSecond = async (which) => {
+  opened[which] = true
+  await nextTick()
+  secondInputs[which].value?.focus()
+}
+const holdSecond = (which) => { opened[which] = true }
+const leaveSecond = (which) => { opened[which] = false }
 
 // rank is nullable 1–5 (supers only; null outside the genre). '' <-> null is
 // the select-sentinel rule applied to a number input; a junk or out-of-range
@@ -63,14 +83,19 @@ const setRank = (event) => {
 
         <div class="header__row">
           <input class="header__descriptor field" v-model="sheet.sentence.descriptor" placeholder="Descriptor" />
+          <template v-if="secondShown('descriptor')">
+            <span class="header__join" aria-hidden="true">and</span>
+            <input ref="secondDescriptorInput" class="header__second header__second-descriptor field"
+              v-model="sheet.sentence.secondDescriptor" placeholder="Second descriptor"
+              aria-label="Second descriptor" @focus="holdSecond('descriptor')" @blur="leaveSecond('descriptor')" />
+          </template>
           <span class="header__row-foot">
-            <span class="microlabel">Descriptor</span><span class="microlabel">Adjective</span>
-          </span>
-          <!-- secondDescriptor joins the sentence DISPLAY only (owner ruling,
-               ddd-5vb): no second input — the field edits the primary, the
-               second value is import-only and never clobbered. -->
-          <span v-if="sheet.sentence.secondDescriptor" class="header__second">
-            + {{ sheet.sentence.secondDescriptor }}
+            <span class="microlabel">Descriptor</span>
+            <button v-if="!secondShown('descriptor')" type="button"
+              class="header__add-second header__add-second-descriptor"
+              title="Add a second descriptor" aria-label="+ and a second descriptor"
+              @click="openSecond('descriptor')">+ and</button>
+            <span class="microlabel">Adjective</span>
           </span>
         </div>
 
@@ -94,13 +119,19 @@ const setRank = (event) => {
 
         <div class="header__row">
           <input class="header__focus field" v-model="sheet.sentence.focus" placeholder="Focus" />
+          <template v-if="secondShown('focus')">
+            <span class="header__join" aria-hidden="true">and</span>
+            <input ref="secondFocusInput" class="header__second header__second-focus field"
+              v-model="sheet.sentence.secondFocus" placeholder="Second focus"
+              aria-label="Second focus" @focus="holdSecond('focus')" @blur="leaveSecond('focus')" />
+          </template>
           <span class="header__row-foot">
-            <span class="microlabel">Focus</span><span class="microlabel">Verb</span>
-          </span>
-          <!-- secondFocus: same display-only rule as secondDescriptor; the
-               book's dual-focus characters join with "and". -->
-          <span v-if="sheet.sentence.secondFocus" class="header__second">
-            and {{ sheet.sentence.secondFocus }}
+            <span class="microlabel">Focus</span>
+            <button v-if="!secondShown('focus')" type="button"
+              class="header__add-second header__add-second-focus"
+              title="Add a second focus" aria-label="+ and a second focus"
+              @click="openSecond('focus')">+ and</button>
+            <span class="microlabel">Verb</span>
           </span>
         </div>
       </div>

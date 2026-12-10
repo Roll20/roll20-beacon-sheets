@@ -496,8 +496,18 @@
    bar spans whatever columns its group has, which is the whole reason the groups exist
    — it keeps the reflow to grid-template-columns and off :has()/nth-child. */
 .header__group { display: grid; gap: 0.15rem; min-width: 0; }
-.header__row { display: grid; gap: 0.15rem; margin-bottom: 0.4rem; min-width: 0; }
-.header__row-foot { display: flex; justify-content: space-between; gap: 0.5rem; }
+/* align-content: start keeps a field at its own height when a neighbour in the same grid
+   row is taller, such as a descriptor with a second box (ddd-y21v). */
+.header__row { display: grid; gap: 0.15rem; margin-bottom: 0.4rem; min-width: 0; align-content: start; }
+/* Capped at the fields' own 18rem so the right-hand label stays under its box on a wide
+   sheet. flex-start keeps the labels level when "+ and" makes the line taller. */
+.header__row-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 18rem;
+}
 /* Joiner bars carry --cy-ink, NOT --cy-accent (spec amendment 2): accent-on-soft
    measures 3.05:1 in fantasy and 4.11:1 in scifi, violating 3.3's own rule that
    accent-soft never carries small text. Ink-on-soft is 7.08 / 4.52 / 8.47. Fantasy's
@@ -535,7 +545,7 @@
 /* Content-proportional widths. These are caps, not fixed widths — every one still
    shrinks below its cap, so narrow behaviour is unchanged. */
 .header__name { max-width: 26rem; }
-.header__descriptor, .header__species, .header__type, .header__focus { max-width: 18rem; }
+.header__descriptor, .header__species, .header__type, .header__focus, .header__second { max-width: 18rem; }
 .header__numbers .field { max-width: 6rem; }
 /* Genre/subgenre are the numbers row's only TEXT fields (ddd-5vb) — 6rem
    truncates real subgenres ("Dungeon Fantasy"). The wider cap must outrank the
@@ -548,10 +558,41 @@
    min-width only — NO basis, same column-direction reason as above. Two-class
    for the same specificity reason as the caps. */
 .header__numbers .header__label--wide { flex-grow: 2; min-width: 7rem; }
-/* The import-only second descriptor/focus (ddd-5vb): joined into the sentence
-   display under its primary's field — the input edits the primary only (owner
-   ruling; no new inputs). */
-.header__second { font-size: 0.65rem; font-style: italic; color: var(--cy-muted); }
+/* The second descriptor and second focus (ddd-y21v): a full field under the first, joined
+   by "and", or the "+ and" button in the label line when there is none. */
+.header__join {
+  display: block;
+  padding-left: 0.5rem;
+  font-family: var(--cy-font-cond);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--cy-muted);
+}
+/* The button reset restores the microlabel type the preflight block reverts on `button`.
+   The 24px floor makes the label line taller; the text stays at the top, level with the
+   labels beside it. */
+.header__add-second {
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0 0.25rem;
+  background: none;
+  border: 0;
+  color: var(--cy-ink);
+  font-family: var(--cy-font-cond);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: inherit;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.header__add-second:focus-visible { outline: 2px solid var(--cy-ink); outline-offset: 2px; }
 
 /* --- Pools --- */
 .pools-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--cy-gap); }
@@ -1703,17 +1744,13 @@
 
    THE 3-UP THRESHOLD IS BOUNDED BY THE MICROLABELS, NOT BY TASTE — but not in the way
    it looks. .header__row-foot is a flex row at min-width:auto, so it never shrinks below
-   its own min-content (DESCRIPTOR 56px + ADJECTIVE 46px + the 0.5rem gap = 109px, the
-   widest of the four pairs). Squeeze the cell below that and the labels do NOT collide:
-   the foot keeps its width and overflows the cell, painting across the field beside it.
+   its own min-content. The widest is the descriptor's: DESCRIPTOR, the "+ and" button and
+   ADJECTIVE measure 144px together (ddd-y21v; 109px before the button). Squeeze the cell
+   below that and the labels do NOT collide: the foot keeps its width and overflows the
+   cell, painting across the field beside it.
 
-   Measured by sweeping the sheet 380->620px with 3-up forced on: the foot first fits at
-   25rem (115px cell vs 109px needed) and breaks at 23.8rem (108px). 25rem is BELOW the
-   27rem stack threshold, so 3-up would technically fit the moment stack mode ends — at
-   27.5rem the cell is 128px against a 128px foot, i.e. zero headroom. 32rem is chosen
-   instead for ~152px cells and ~43px of slack. Lowering it toward 27rem is not a
-   correctness bug until 25rem, but it spends the entire margin. Re-measure if the
-   microlabel text, font or --cy-gap changes. */
+   At this 32rem threshold the descriptor cell measured 159px in Chromium, so 15px of
+   slack. Re-measure if the microlabel text, font, the button or --cy-gap changes. */
 @container sheet (width >= 32rem) {
   .header__group--isa { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--cy-gap); }
 }
