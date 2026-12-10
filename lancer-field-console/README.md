@@ -1,10 +1,10 @@
-# Lancer Field Console — Beacon alpha
+# Lancer Field Console — Beacon sheet
 
 A COMP/CON-style Roll20 play sheet for native v3 pilots, a selected mech/loadout, and standard NPC units. Includes homebrew LCP resolution, character and combat views, dark/light themes, manual resources, checks, attacks, damage, and safe reimport.
 
-**Status:** alpha prepared for a draft private-test submission. The maintainer has exercised imports, portraits, and chat rolls in the Roll20 sandbox; permissions, token synchronization, multi-client updates, and hosted deployment still need validation. Automated adapter tests use a mocked host. This is not a full COMP/CON port or a complete LANCER rules engine.
+**Status:** submitted for public-release review as an unofficial community sheet. The initial submission was merged and its deployment succeeded on 8 December 2026; public availability requires Roll20 approval and catalog access. See [release validation](docs/VALIDATION.md) for automated checks, maintainer-reported sandbox results, and remaining verification limits. This is a play sheet, not a full COMP/CON port or a complete LANCER rules engine.
 
-## Open the prototype
+## Run locally
 
 Requires Node 24 (tested) and npm. From this directory:
 
@@ -36,6 +36,8 @@ The **Character** and **Combat** views share the same data. Attacks, checks, sav
 Cards show **uses spent** checkboxes for Limited charges and explicit action frequencies such as **1/scene**, **1/round**, or **once per mission**. Checked means spent; checking a box marks uses through that box, and unchecking restores uses from that box onward. All refreshes are manual, including round/turn frequencies: Start turn, End turn, Other character's turn, attacks, and feature buttons do not change these boxes. Limited charges and frequency restrictions have separate pools; alternative actions inheriting the same card frequency share one pool. Existing imported charge counts and effective Limited capacity are retained. These trackers work for pilot, mech, and NPC equipment, plus frequency-limited talents/traits/core-system cards. Rule-card tracking is shared across the pilot and mech. Counts save with the character, survive matching reimports and backups, and respect read-only permissions. Limits written only in arbitrary rules prose are not inferred. Homebrew pools above 100 uses use a numeric counter to keep the card manageable.
 
 ### Combat action console
+
+The **Combat** tab also includes **Damage & Structure**, directly below Combat State. The **Structure Check** card contains its title and **Roll Structure** button, including the dice count. Reduce the Structure counter before rolling. The dice count equals maximum Structure minus current Structure: 4/4 shows 0d6, 3/4 rolls 1d6, 2/4 rolls 2d6, and 1/4 rolls 3d6. At full Structure or zero Structure, the button retains the dice count but is disabled. It displays the lowest die and checks for multiple 1s. Results appear below the check and rules cards and in the Field Console chat card, with Trauma or Hull follow-up buttons when needed. Structure/Trauma/survival dice ignore Accuracy, Difficulty, Modifier, Critical and Overkill; the Hull follow-up uses the normal check modifiers and succeeds on 10+. These rolls never spend actions or change HP, Structure, conditions, equipment or use counts. Follow the displayed overflow and equipment-exception rules manually. NPCs use their imported Structure maximum; a loss leaving zero Structure needs no roll. Pilots instead see **Damage & Survival** and the Down and Out table. Results retain their roll-time Structure context even if counters change afterward. Section results are local to the open panel and reset on actor/view changes; posted chat remains available. Read-only viewers can read the rules and collapse the section but cannot roll. Missing or inconsistent d6 faces leave the outcome unresolved rather than guessed or automatically rerolled. Feature exceptions and overheating remain manual.
 
 The **Combat** tab has a collapsible action console below statistics and roll modifiers. Quick actions spend one slot; full actions spend two. Repeat actions, spent budgets, known timing restrictions and weapon-selection problems produce warnings without blocking play. Player pilots and their selected mech share one action pool. NPCs have their own pool and use the imported activation allowance, with separate NPC action and tech options and no automatic player mount follow-ups.
 
@@ -96,7 +98,7 @@ npm run build
 
 `dist/` contains `sheet.js`, `sheet.css`, `host.css`, `sheet.json`, `preview.png`, bundled font assets, and license notices. `dist/index.html` is a connection-check wrapper; opening it outside Roll20 will wait for the host. Use `npm run dev` for standalone offline preview.
 
-Follow [Roll20's private test-release process](https://roll20.github.io/beacon-docs/docs/gettingstarted/releasing-a-sheet/). See `docs/PRIVATE_PLAYTEST.md` for the submission details and live acceptance checklist. A draft submission does not deploy the sheet or grant tester access.
+Follow [Roll20's public-release process](https://roll20.github.io/beacon-docs/docs/gettingstarted/releasing-a-sheet/#releasing-a-final-version). See [PUBLIC_RELEASE.md](docs/PUBLIC_RELEASE.md) for the release request and live regression checklist. The requested listing is **Lancer Field Console**, shortname `lancerfieldconsole`, for all users of Roll20 Tabletop and Roll20 Characters. Successful deployment does not by itself confirm public catalog availability.
 
 ## Verify changes
 
@@ -111,6 +113,7 @@ node scripts/action-smoke.mjs
 node scripts/tooltip-smoke.mjs
 node scripts/chat-smoke.mjs
 node scripts/equipment-smoke.mjs
+node scripts/damage-smoke.mjs
 node scripts/check-release.mjs
 ```
 
@@ -118,7 +121,7 @@ Browser checks use an isolated, headless Google Chrome profile through Playwrigh
 
 Tests cover native pilot and NPC-shaped exports, HASE/grit calculations, tiered NPC weapons, the local Europa/CEGA LCP, conflicts, missing content, reimports, resource independence, invalid data, dice formulas, persistence, and a mocked Beacon host. Browser checks cover the import flow, resource persistence after reload, reimport, roll previews, replacement confirmation, malformed JSON, and narrow screens. Screenshots are written to `artifacts/`.
 
-A real pilot export was privately inspected during portrait troubleshooting. It is not included in this repository or its preview. Additional real-build comparisons remain part of private acceptance testing. Visual comparison covers COMP/CON's public theme and roster, not pixel-for-pixel matching of every screen.
+A real pilot export was inspected during portrait troubleshooting. It is not included in this repository or its preview. Additional real-build comparisons remain part of the live regression checklist. Visual comparison covers COMP/CON's public theme and roster, not pixel-for-pixel matching of every screen.
 
 ## Project structure
 

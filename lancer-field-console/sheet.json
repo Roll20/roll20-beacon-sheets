@@ -4,7 +4,7 @@
   "authors": "nodata (Faustian Deal) cdorff@gmail.com",
   "roll20userid": "224458",
   "preview": "preview.png",
-  "instructions": "Unofficial LANCER play sheet. Import native COMP/CON v3 pilot or standard NPC JSON and any required LCPs. Character creation remains in COMP/CON.",
+  "instructions": "Lancer Field Console is an unofficial LANCER play sheet. Import native COMP/CON v3 pilot or standard NPC JSON and any required LCPs. Roll checks, attacks and damage to chat, and manually track combat actions, resources, conditions and limited uses. Character creation remains in COMP/CON.",
   "requestedSize": "1100x850",
-  "tags": "Alpha,Automated Dice"
+  "tags": "Automated Dice"
 }

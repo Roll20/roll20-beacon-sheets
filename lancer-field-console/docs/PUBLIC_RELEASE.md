@@ -1,29 +1,34 @@
-# Private Beacon playtest handoff
+# Public release request
 
-## Draft submission
+## Submission
 
-- Title: **Sheet/New/LancerFieldConsole**
+- Title: **Sheet/Update/lancerfieldconsole**
 - Target: `Roll20/roll20-beacon-sheets:main`
-- Source branch: `FaustianDeal:feat/lancer-field-console`
+- Source branch: `FaustianDeal:release/lancer-field-console-public`
 - Sheet directory: `lancer-field-console/` (top-level, matching current deployment automation)
 - Game and family: **LANCER**. Publisher: **Massif Press**.
 - Rules: https://massif-press.itch.io/corebook-pdf-free
-- Request: **draft, private testing only**; no public release or official publisher endorsement claimed.
-- Suggested deployment shortname: `lancerfieldconsole`. Roll20 maintainers must approve/register it in `approved.yaml`; this submission changes only the sheet directory.
+- [x] **For Public Release** — request review and availability to all users in Roll20 Tabletop and Roll20 Characters as an unofficial community sheet. No official publisher endorsement is claimed.
+- Display name: **Lancer Field Console**.
+- Registered deployment shortname: `lancerfieldconsole`, already present in upstream `approved.yaml`. This update changes only the sheet directory.
 - Build from the sheet directory on Node 24: `npm ci --ignore-scripts`, then `npm run build`.
 - Outputs: `dist/sheet.js`, `dist/sheet.css`, `dist/host.css`, fonts/badge, metadata, preview, and license notices.
 
-The author credit and instructions in `sheet.json` are the maintainer's supplied values. Roll20 contributor IDs are optional and have not been added.
+The author credit and Roll20 contributor ID `224458` are present in `sheet.json`. The metadata describes the import workflow and manual combat tracking.
+
+The initial submission, [PR #187](https://github.com/Roll20/roll20-beacon-sheets/pull/187), was approved and merged on 8 December 2026. Its [build and deployment](https://github.com/Roll20/roll20-beacon-sheets/actions/runs/48145554524) succeeded. This follow-up requests review for public availability; a merged PR or uploaded assets alone do not establish that the sheet is selectable by every account.
 
 ## Local development after this handoff
 
-The release checkout is `roll20-beacon-sheets/lancer-field-console/` inside the existing Lancer workspace. Run `npm run sandbox` here for port 7620, or `npm run dev` for the standalone preview. Stop an older server before starting another on its port. The original `roll20-lancer-beacon/` prototype is retained unchanged as a rollback copy.
+Run `npm run sandbox` from the sheet directory for port 7620, or `npm run dev` for the standalone preview. Stop an older server before starting another on its port.
 
 ## Evidence already available
 
-The maintainer has used a real pilot in the live sandbox and reported working portraits and chat rolls. Local automated tests cover imports, rules calculations, data preservation, portrait editing, and mocked Beacon messages. See VALIDATION.md for exact results. These do not establish every multiplayer behavior below.
+The maintainer reported sandbox testing in PR #187, including real pilot/NPC comparisons, permissions, whispers, persistence, token synchronization, reimport/reset and multi-client checks. Local automated tests cover imports, rules calculations, data preservation, portrait editing, and mocked Beacon messages. See [VALIDATION.md](VALIDATION.md) for results and their scope. Detailed live evidence for later combat, tooltip and use-tracker updates has not been recorded here.
 
-## Before marking the PR ready
+## Live regression checklist
+
+This reusable checklist guides future checks; unchecked entries are not a fresh test report. Recorded results and maintainer reports are in VALIDATION.md. Public-release review must not treat local automated tests as proof of live multiplayer behavior.
 
 - [ ] Verify the updated dependency build, credits, and Field Console chat cards in the live sandbox.
 - [ ] Compare a real pilot/mech and a real standard NPC with COMP/CON, including their homebrew LCPs, loadouts, tier and templates.
@@ -44,15 +49,17 @@ The maintainer has used a real pilot in the live sandbox and reported working po
 - [ ] Begin Barrage and roll both attacks plus damage; spend one full action only. Verify imported NPC reactions retain their timing when their Attack buttons are used.
 - [ ] Check the static NPC activation allowance, absence of running round/turn/activation counters, NPC Full Tech choices, manual turn/reaction refresh, Brace/Prepare, and feature-granted free-action overrides.
 - [ ] Reopen and reimport to verify action history/context persists. Check another authorized client's updates and that Undo does not overwrite newer tracking. Read-only players can collapse sections but cannot spend actions or roll.
+- [ ] Check Limited and frequency-use boxes on pilot/mech/NPC and rule cards, including another authorized client's updates. Checked means spent; turning or starting a new activation must not reset the boxes. Verify backup/reimport preservation and read-only controls.
 - [ ] Check popped-out windows and representative Roll20 sheet sizes.
+- [ ] Verify Structure, Trauma, Hull and pilot-survival rolls show individual dice and the correct consequence in chat, preserving the GM whisper setting and 3D dice association. Confirm they never spend resources or actions, including on a one-Structure NPC, and that incomplete dice leave the outcome unresolved.
 - [ ] Roll20 confirms any additional Beacon SDK copyright attribution (npm declares ISC but provides no separate notice).
 
 ## After Roll20 approval/deployment
 
 - [ ] Confirm hosted fonts, badge and chat CSS resolve without a local server.
-- [ ] Submit tester Roll20 account emails using the linked access form, not the public PR/repository.
-- [ ] Confirm each invited tester can select the deployed sheet.
+- [ ] Confirm an ordinary account can select **Lancer Field Console** when creating a game, without a developer/tester access grant.
+- [ ] Confirm the public sheet is also available in Roll20 Characters.
 
-The upstream PR template does not currently include the public/private selector described by the documentation; the draft PR therefore states private-testing intent explicitly. A draft PR does not grant access or deploy anything.
+The upstream PR template does not currently include the **For Public Release** checkbox described by the documentation, so this request adds it explicitly. Roll20 controls public catalog visibility and any publishing-partner review.
 
-Release instructions and access form: https://roll20.github.io/beacon-docs/docs/gettingstarted/releasing-a-sheet/
+Public-release instructions: https://roll20.github.io/beacon-docs/docs/gettingstarted/releasing-a-sheet/#releasing-a-final-version

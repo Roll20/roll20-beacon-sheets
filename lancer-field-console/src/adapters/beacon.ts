@@ -2,6 +2,7 @@ import { initRelay, type Dispatch, type Character, type JSONObject, type Setting
 import { decodeDocument } from './storage';
 import { diceBreakdown, describeDice, parseExpression, type RollRequest, type RollResult } from '../domain/rolls';
 import { renderRollCard } from '../domain/chat';
+import { resolveDamageRoll } from '../domain/damage';
 import type { SheetDocument } from '../domain/types';
 
 export interface HostEvents {
@@ -77,7 +78,7 @@ export async function connectBeacon(events: HostEvents) {
       const dice = diceBreakdown(request.expression, result.results.rolls);
       // Posting under the original roll ID lets Roll20 animate its 3D dice.
       await dispatch.post({ characterId, messageId: response.messageId, content: renderRollCard(request, total, dice), options: request.whisper ? { whisper: 'gm' } : {} });
-      return { ...request, total, dice, detail: describeDice(dice), offline: false };
+      return { ...request, total, dice, detail: describeDice(dice), offline: false, outcome: resolveDamageRoll(request.damageContext, dice, total) };
     },
   };
 }

@@ -24,12 +24,16 @@ try {
     { title: 'Flat damage', expression: '7', total: 7 },
     { title: 'Missing dice metadata', expression: '1d20+3', total: 17 },
     { title: 'Large dice pool', expression: '20d6kh1', total: 6, rolls: [group(6, Array.from({ length: 20 }, (_, i) => i % 6 + 1))] },
+    { title: 'Structure Damage', expression: '2d6', total: 7, rolls: [group(6, [2, 5])], damageContext: { kind: 'structure', remaining: 2, maximum: 4, dice: 2 } },
+    { title: 'Structure Damage', expression: '2d6', total: 2, rolls: [group(6, [1, 1])], damageContext: { kind: 'structure', remaining: 2, maximum: 4, dice: 2 } },
+    { title: 'Unresolved Structure', expression: '2d6', total: 7, damageContext: { kind: 'structure', remaining: 2, maximum: 4, dice: 2 } },
+    { title: 'Pilot Survival', expression: '1d6', total: 3, rolls: [group(6, [3])], damageContext: { kind: 'survival' } },
   ];
   const cards = ['dark', 'light'].flatMap(theme => cases.map(c => renderRollCard({ ...c, actor: 'WAYFARER', callsign: 'KESTREL', whisper: false, theme }, c.total, diceBreakdown(c.expression, c.rolls))));
   await page.evaluate(cards => { document.getElementById('app').innerHTML = `<main id="chat-fixtures">${cards.map(card => `<section class="chat-fixture">${card}</section>`).join('')}</main>`; }, cards);
   await page.evaluate(() => document.fonts.ready);
   const allCards = page.locator('.lancer-roll');
-  await expect(allCards).toHaveCount(14);
+  await expect(allCards).toHaveCount(cases.length * 2);
   const first = allCards.first();
   await expect(first.locator('.lancer-die-value')).toHaveText(['14', '2', '5']);
   await expect(first.locator('.lancer-die--discarded')).toHaveAttribute('aria-label', 'd6: 2, discarded');
@@ -37,13 +41,20 @@ try {
   await expect(allCards.nth(4).locator('.lancer-die')).toHaveCount(0);
   await expect(allCards.nth(5)).toContainText('Individual dice unavailable');
   await expect(allCards.nth(6).locator('.lancer-die')).toHaveCount(20);
+  await expect(allCards.nth(7).locator('.lancer-roll-result')).toHaveText('2Lowest die');
+  await expect(allCards.nth(7)).toContainText('System Trauma');
+  await expect(allCards.nth(8).locator('.lancer-die--lowest')).toHaveCount(2);
+  await expect(allCards.nth(8)).toContainText('Crushing Hit');
+  await expect(allCards.nth(9)).toContainText('Outcome unavailable');
+  await expect(allCards.nth(9).locator('.lancer-roll-result')).toHaveText('—Unresolved');
+  await expect(allCards.nth(10)).toContainText('Down and Out');
   for (let i = 0; i < cards.length; i++) {
     expect(await allCards.nth(i).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     const visible = await allCards.nth(i).locator('.lancer-die-value').all();
     for (const face of visible) await expect(face).toBeVisible();
   }
   // Foreground/background contrast also covers discarded chips (no low-opacity text).
-  for (const i of [0, 7]) {
+  for (const i of [0, cases.length]) {
     const ratio = await allCards.nth(i).locator('.lancer-die--discarded').evaluate(el => {
       const luminance = c => {
         const a = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
@@ -56,7 +67,9 @@ try {
   }
   await mkdir('artifacts', { recursive: true });
   await first.screenshot({ path: 'artifacts/chat-dice-dark.png' });
-  await allCards.nth(8).screenshot({ path: 'artifacts/chat-dice-light.png' });
+  await allCards.nth(cases.length + 1).screenshot({ path: 'artifacts/chat-dice-light.png' });
+  await allCards.nth(7).screenshot({ path: 'artifacts/chat-structure-dark.png' });
+  await allCards.nth(cases.length + 7).screenshot({ path: 'artifacts/chat-structure-light.png' });
   await page.setViewportSize({ width: 312, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
