@@ -48,7 +48,7 @@ const editingRow = computed(() => (editingIndex.value >= 0 ? rows.value[editingI
 // armed state matters too: the visible label flips but a screen reader hears nothing
 // unless the accessible name changes with it. Both the edit and the delete control
 // read through this one helper so they cannot drift apart.
-// QUALIFIED BY LIST, not just by index (Codex audit F2). Two ItemLists render in one
+// QUALIFIED BY LIST, not just by index. Two ItemLists render in one
 // panel (Gear: Equipment + Currencies; Advancement: Power shifts + Arcs) and narrow
 // mode stacks every list at once, so "unnamed row 1" collided across lists — a screen
 // reader's button list could not tell which list a control belonged to. The title's
@@ -127,8 +127,8 @@ const onPost = async (row) => {
   }
 }
 
-// EVERY id-holder is pruned against the live rows, not just on local delete (Codex
-// audit F1). removeRow is not the only way a row disappears: a Beacon pulse replaces
+// EVERY id-holder is pruned against the live rows, not just on local delete.
+// removeRow is not the only way a row disappears: a Beacon pulse replaces
 // the arrays wholesale through hydrate(), and an id left behind is not merely stale —
 // _ids recur when an older snapshot is re-imported or an undo restores a row, at which
 // point the row comes back already expanded, already armed for delete, or with its
