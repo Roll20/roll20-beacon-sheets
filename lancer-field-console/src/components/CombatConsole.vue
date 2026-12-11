@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { Actor, Equipment, EquipmentAction, ItemState, SheetDocument } from '../domain/types';
 import { clone } from '../domain/types';
-import { actionBudget, actionWarnings, baseActions, importedAction, nextTurn, normalizeCombat, recordAction, spentActions, techOptions, weaponItems, weaponWarnings,
+import { actionBudget, actionWarnings, baseActions, importedAction, nextTurn, normalizeCombat, recordAction, spentActions, techOptions, weaponItems, weaponWarnings, steadyAimActive, endSteadyAim,
   type ActionPayment, type CombatAction, type CombatTracker, type WeaponChoice } from '../domain/combat';
 import { displayedActions } from '../domain/actions';
 import { equipmentClassification } from '../domain/equipment';
@@ -10,12 +10,14 @@ import CollapsibleSection from './CollapsibleSection.vue';
 import type { SectionScope } from './sectionPreferences';
 import RulesBadge from './RulesBadge.vue';
 import { actionRules } from '../domain/actionRules';
+import CriticalDamageControls from './CriticalDamageControls.vue';
 
 const props = defineProps<{ actor: Actor; document: SheetDocument; items: Record<string, ItemState>; conditions: string[]; scope: SectionScope; editable: boolean }>();
 const emit = defineEmits<{ change: [state: CombatTracker]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; check: [name: string, bonus: number] }>();
 const section = ref<InstanceType<typeof CollapsibleSection>>();
 const selectionPanel = ref<HTMLElement>();
 const state = computed(() => normalizeCombat(props.document.combatActions));
+const aiming = computed(() => steadyAimActive(state.value, props.actor));
 // The initial sequence is available for play before Start is pressed. Subsequent
 // sequences represent explicit starts, and already persist with the character.
 const turnStarted = computed(() => state.value.active && state.value.turn > 1);
@@ -112,7 +114,9 @@ function commit() {
   if (d.preparing) d.action.detail = `Trigger: ${d.trigger}`;
   const next = recordAction(state.value, props.actor, d.action, d.payment, d.weapons, d.options.slice(0, d.action.cost === 2 ? 2 : 1), warnings);
   draft.value = undefined;
-  update(next, warnings.length ? 'Action recorded with warnings. Resolve exceptions and effects manually.' : 'Action recorded. Resolve effects and resource costs manually.');
+  update(next, d.action.effect === 'steady-aim' && d.payment === 'protocol' && props.actor.kind === 'mech'
+    ? `Steady Aim active: Immobilized and Rifle Accuracy applied until Start Turn.${warnings.length ? ' Review the recorded action warnings.' : ''}`
+    : warnings.length ? 'Action recorded with warnings. Resolve exceptions and effects manually.' : 'Action recorded. Resolve effects and resource costs manually.');
 }
 function finish() { const next = clone(state.value); delete next.activeEntry; update(next); }
 function move() {
@@ -125,7 +129,7 @@ function overcharge() {
   update(next, `${next.overcharges > 1 ? 'Overcharge already used this turn. ' : ''}${next.bracedUntil === next.turn || !next.active ? 'Current turn restrictions prevent ordinary Overcharge. ' : ''}One free quick action granted. Apply heat and advance the Overcharge resource tracker manually.`);
 }
 function reaction(name: string) { choose({ id: name.toLowerCase(), name, cost: 0, payment: 'reaction', frequency: '1/round', weapons: name === 'Overwatch' }); }
-function advance() { if (!props.editable) return; draft.value = undefined; update(nextTurn(state.value), 'Action and reaction uses refreshed. Resolve start-of-turn effects and NPC Recharge manually.'); }
+function advance() { if (!props.editable) return; draft.value = undefined; update(nextTurn(state.value), `Action and reaction uses refreshed.${state.value.steadyAim ? ' Steady Aim expired.' : ''} Resolve other start-of-turn effects and NPC Recharge manually.`); }
 function otherTurn() { const next = clone(state.value); next.active = false; next.reactionUsed = false; update(next, 'Reaction allowance refreshed for another character’s turn. Individual reaction uses are unchanged.'); }
 function endTurn() { const next = clone(state.value); next.active = false; if (next.bracedUntil === next.turn) delete next.bracedUntil; update(next, 'Turn ended. Resolve end-of-turn effects manually.'); }
 function prepared(trigger: boolean) {
@@ -152,6 +156,7 @@ function actionCheck() {
       <button class="start-turn" :class="{ 'turn-started': turnStarted }" :disabled="!editable" @click="advance()">{{ turnStarted ? 'Turn Started' : actor.kind === 'npc' ? 'Start activation' : 'Start turn' }}</button>
     </template>
     <div class="combat-console">
+      <div v-if="aiming" class="steady-aim-status" role="status"><span><b>Steady Aim active</b> · Immobilized · +1 Accuracy on Rifle attacks until Start Turn</span><button :disabled="!editable" @click="update(endSteadyAim(state, actor.id))">End Steady Aim</button></div>
       <div class="action-budget"><div><div class="budget-label"><b>{{ remaining }} QUICK AVAILABLE</b><span>{{ spent === 0 && budget === 2 ? 'or 1 Full' : spent > budget ? `${spent - budget} over budget` : 'Full unavailable' }}</span></div><div class="budget-pips" aria-hidden="true"><span v-for="n in budget" :key="n" :class="{ used: n <= spent }"></span></div><p class="action-hint">{{ actor.kind === 'npc' ? 'NPC action pool · no player mount follow-ups' : 'Shared pilot + mech action pool' }}</p></div><div><button :disabled="!editable" @click="move">Move · {{ state.moved ? 'marked used' : 'available' }}</button><p class="action-hint">Speed {{ actor.stats.speed }} · track distance manually</p></div></div>
       <div class="action-groups">
         <section v-for="cost in [1, 2]" :key="cost">
@@ -215,7 +220,7 @@ function actionCheck() {
       </div>
       <div v-else-if="active && !state.prepared" class="action-selection" aria-label="Active action">
         <header><h3>{{ active.action.name }}</h3><span>ACTION RECORDED</span></header><p class="action-hint">{{ active.payment }}{{ active.cost ? ` · ${active.cost} quick slot${active.cost === 1 ? '' : 's'}` : '' }} · Rolls below do not spend another action.</p>
-        <div v-for="choice in active.weapons" :key="choice.key" class="weapon-choice"><template v-for="item in allItems.filter(i => i.key === choice.key)" :key="item.key"><div><strong>{{ item.name }}</strong><small>{{ choice.auxiliary ? 'Auxiliary follow-up · no bonus damage' : equipmentClassification(item) }}</small></div><div class="resolve-buttons"><button v-if="!item.noAttack" :disabled="!editable || items[item.key]?.destroyed" @click="emit('attack', item)">Attack</button><button v-for="(d, index) in item.damage" :key="index" :disabled="!editable || items[item.key]?.destroyed" @click="emit('damage', item, index)">{{ d.expression }} {{ d.type }}</button></div></template><p v-if="!allItems.some(i => i.key === choice.key)" class="action-hint">Weapon no longer present; finish this action and select the new loadout.</p></div>
+        <div v-for="choice in active.weapons" :key="choice.key" class="weapon-choice"><template v-for="item in allItems.filter(i => i.key === choice.key)" :key="item.key"><div><strong>{{ item.name }}</strong><small>{{ choice.auxiliary ? 'Auxiliary follow-up · no bonus damage' : equipmentClassification(item) }}</small></div><div class="resolve-buttons"><button v-if="!item.noAttack" :disabled="!editable || items[item.key]?.destroyed" @click="emit('attack', item)">Attack</button><button v-for="(d, index) in item.damage" :key="index" :disabled="!editable || items[item.key]?.destroyed" @click="emit('damage', item, index)">{{ d.expression }} {{ d.type }}</button></div><CriticalDamageControls :item="item" :disabled="!editable || !!items[item.key]?.destroyed" /></template><p v-if="!allItems.some(i => i.key === choice.key)" class="action-hint">Weapon no longer present; finish this action and select the new loadout.</p></div>
         <p v-if="active.options.length">{{ active.options.join(' + ') }}</p>
         <button v-if="['ram', 'grapple', 'improvised-attack'].includes(active.action.id) || active.options.includes('Invade') || active.action.id === 'search' && actor.kind !== 'pilot'" :disabled="!editable" @click="actionCheck">Roll {{ active.options.includes('Invade') ? 'Invade' : active.action.name }}</button>
         <p v-if="active.action.id === 'stabilize'" class="action-hint">{{ actor.kind === 'npc' ? 'NPC Stabilize clears heat and Exposed and reloads Loading weapons. It does not restore HP or clear other conditions.' : 'Choose one: clear heat and Exposed, or spend a repair to restore HP. Also choose one: reload, clear burn, or clear an eligible condition from yourself or an adjacent ally.' }} Apply these choices using the resource and equipment controls.</p>
@@ -232,6 +237,7 @@ function actionCheck() {
 </template>
 
 <style scoped>
+.steady-aim-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--line); font-size: 12px; line-height: 1.6; }
 .start-turn { background: #337451; border-color: #337451; color: #fff; font: 600 12px Inter, Arial, sans-serif; letter-spacing: 0; }
 .start-turn:hover:not(:disabled) { background: #286040; border-color: #286040; }
 .theme-dark .start-turn { background: #9bcbb6; border-color: #9bcbb6; color: #17372a; }

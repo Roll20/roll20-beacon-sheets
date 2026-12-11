@@ -1,5 +1,9 @@
 import { resolveDamageRoll, type DamageRollContext, type DamageOutcome } from './damage';
-export interface RollRequest { title: string; expression: string; actor: string; callsign?: string; whisper: boolean; theme?: 'dark' | 'light'; damageContext?: DamageRollContext }
+import type { Equipment } from './types';
+import type { AttackContext, DamageContext } from './critical';
+export interface AccuracySource { label: string; value: number }
+export interface RollAccuracy { sources: AccuracySource[]; accuracy: number; difficulty: number; net: number }
+export interface RollRequest { title: string; expression: string; actor: string; callsign?: string; whisper: boolean; theme?: 'dark' | 'light'; damageContext?: DamageRollContext; accuracyContext?: RollAccuracy; attackContext?: AttackContext; weaponDamage?: DamageContext }
 export interface DieFace { value: number; discarded?: boolean }
 export interface DiceGroup { label: string; sides: number; faces: DieFace[]; note?: string }
 export interface DiceBreakdown { groups: DiceGroup[]; modifiers: number[]; unavailable: boolean }
@@ -28,6 +32,30 @@ export function checkExpression(bonus: number, accuracy: number, difficulty: num
   const net = Math.trunc(accuracy) - Math.trunc(difficulty);
   if (Math.abs(net) > 20) throw new Error('Accuracy/difficulty must be between 0 and 20.');
   return `1d20${bonus >= 0 ? '+' : ''}${Math.trunc(bonus)}${net ? `${net > 0 ? '+' : '-'}${Math.abs(net)}d6kh1` : ''}`;
+}
+
+// Sources and the expression are calculated together; negative contributions
+// count as Difficulty without hiding positive sources that they cancel.
+export function sourcedCheck(bonus: number, sources: AccuracySource[], difficulty: number): { expression: string; accuracyContext: RollAccuracy } {
+  if (!Number.isFinite(difficulty) || sources.some(s => !Number.isFinite(s.value))) throw new Error('Roll modifiers must be numbers.');
+  const normalized = sources.map(s => ({ label: s.label, value: Math.trunc(s.value) })).filter(s => s.value !== 0);
+  const accuracy = normalized.reduce((sum, s) => sum + Math.max(0, s.value), Math.max(0, -Math.trunc(difficulty)));
+  const negative = normalized.reduce((sum, s) => sum + Math.max(0, -s.value), Math.max(0, Math.trunc(difficulty)));
+  const positive = normalized.filter(s => s.value > 0);
+  if (difficulty < 0) positive.push({ label: 'Negative Difficulty control', value: -Math.trunc(difficulty) });
+  return { expression: checkExpression(bonus, accuracy, negative), accuracyContext: { sources: positive, accuracy, difficulty: negative, net: accuracy - negative } };
+}
+
+export function weaponAccuracySources(item: Equipment): AccuracySource[] {
+  const accurate = item.tags.some(t => /^accurate\b/i.test(t)) ? 1 : 0;
+  const inaccurate = item.tags.some(t => /^inaccurate\b/i.test(t)) ? 1 : 0;
+  return [{ label: 'Accurate', value: accurate }, { label: 'Inaccurate', value: -inaccurate },
+    { label: `${item.name} Accuracy`, value: item.accuracy - accurate + inaccurate }].filter(s => s.value !== 0);
+}
+
+export function accuracySummary(context: RollAccuracy): string {
+  const net = context.net;
+  return `${context.accuracy} Accuracy − ${context.difficulty} Difficulty → ${net === 0 ? 'no Accuracy/Difficulty dice' : `${Math.abs(net)} ${net > 0 ? 'Accuracy' : 'Difficulty'} ${Math.abs(net) === 1 ? 'die' : 'dice'}, ${net > 0 ? 'add' : 'subtract'} highest`}`;
 }
 
 export function damageExpression(expression: string, critical = false, overkill = false): string {

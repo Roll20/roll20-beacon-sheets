@@ -202,6 +202,7 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
         if (Object.keys(core).length) rules.push(equipment('core_system', { id: `${frame.data.id}:core`, name: core.name || 'Core system', description: `${text(core.passive_name)}<br>${text(core.passive_effect)}<br><br><b>${text(core.active_name)}</b><br>${text(core.active_effect)}`, ...core }, 'frame:core'));
         const actor = makeActor('mech', mech, frame.data, mi, [...bonuses, ...traits, core], options.loadoutIndex === number(mech.active_loadout_index));
         actor.subtitle = `${text(frame.data.name)} · ${text(loadout.name)}`;
+        actor.manufacturer = text(frame.data.source);
         actor.mounts = mountGroups;
         actors.push(actor);
       }

@@ -5,6 +5,7 @@ export type ActionPayment = 'standard' | 'free' | 'overcharge' | 'reaction' | 'p
 export interface CombatAction {
   id: string; name: string; cost: number; repeatKey?: string; payment?: ActionPayment;
   weapons?: boolean; tech?: boolean; frequency?: string; itemKey?: string; detail?: string;
+  effect?: 'steady-aim';
 }
 export interface WeaponChoice { key: string; auxiliary: boolean }
 export interface CombatEntry {
@@ -17,6 +18,7 @@ export interface CombatTracker {
   moved: boolean; overcharges: number; freeActions: number; reactionUsed: boolean;
   reactionUses: Record<string, number>; entries: CombatEntry[]; activeEntry?: number;
   bracedUntil?: number; prepared?: CombatAction; nextId: number;
+  steadyAim?: Record<string, { entryId: number }>;
 }
 export const freshCombat = (): CombatTracker => ({ version: 1, turn: 1, active: true,
   moved: false, overcharges: 0, freeActions: 0, reactionUsed: false, reactionUses: {}, entries: [], nextId: 1 });
@@ -31,7 +33,7 @@ export function normalizeCombat(value: unknown): CombatTracker {
     const a = record(value);
     return { id: text(a.id).slice(0, 500), name: text(a.name).slice(0, 300), cost: Math.min(2, count(a.cost)),
       repeatKey: text(a.repeatKey).slice(0, 500) || undefined, payment: payments.includes(a.payment) ? a.payment : undefined,
-      weapons: a.weapons === true, tech: a.tech === true, frequency: text(a.frequency).slice(0, 200), itemKey: text(a.itemKey).slice(0, 500), detail: text(a.detail).slice(0, 2000) };
+      weapons: a.weapons === true, tech: a.tech === true, frequency: text(a.frequency).slice(0, 200), itemKey: text(a.itemKey).slice(0, 500), detail: text(a.detail).slice(0, 2000), ...(a.effect === 'steady-aim' ? { effect: 'steady-aim' as const } : {}) };
   };
   // Legacy round/activation totals are ignored; preserve timing and action state.
   state.turn = Math.max(1, count(v.turn, 1));
@@ -47,6 +49,8 @@ export function normalizeCombat(value: unknown): CombatTracker {
   if (state.entries.some(e => e.id === v.activeEntry)) state.activeEntry = v.activeEntry;
   if (v.bracedUntil !== undefined) state.bracedUntil = count(v.bracedUntil);
   if (text(v.prepared?.id)) state.prepared = action(v.prepared);
+  const aim = Object.entries(record(v.steadyAim)).slice(0, 50).filter(([id, effect]) => id.length > 0 && id.length <= 500 && Number.isSafeInteger(effect?.entryId) && effect.entryId > 0);
+  if (aim.length) state.steadyAim = Object.fromEntries(aim.map(([id, effect]) => [id, { entryId: effect.entryId }]));
   return state;
 }
 
@@ -62,15 +66,27 @@ export function baseActions(kind: Actor['kind']): CombatAction[] {
 export function importedAction(item: Equipment, action: EquipmentAction, index: number): CombatAction {
   const activation = action.activation.toLowerCase();
   const payment: ActionPayment = activation === 'reaction' ? 'reaction' : activation === 'protocol' ? 'protocol' : activation === 'free action' ? 'free' : 'standard';
+  const steadyAim = item.id === 't_crack_shot' && activation === 'protocol' && /^(?:rank \d+\s*\/\s*)?steady aim$/i.test(action.name.trim());
   return { id: `item:${item.key}:${index}`, name: action.name || item.name, cost: /full/.test(activation) ? 2 : payment === 'standard' ? 1 : 0,
     payment, repeatKey: activation === 'invade' ? 'quick-tech:Invade' : `activate:${item.key}`,
     frequency: action.frequency, itemKey: item.key,
-    detail: activation ? `Imported timing: ${action.activation}. Resolve its trigger, frequency, costs and effects manually.` : 'No activation timing was exported. Choose the action cost and resolve effects manually.' };
+    ...(steadyAim ? { effect: 'steady-aim' as const } : {}),
+    detail: steadyAim ? 'Protocol: on a mech, automatically applies Immobilized and +1 Accuracy on Rifle attacks until Start Turn. Other costs and exceptions remain manual.' : activation ? `Imported timing: ${action.activation}. Resolve its trigger, frequency, costs and effects manually.` : 'No activation timing was exported. Choose the action cost and resolve effects manually.' };
 }
 export const techOptions = (actor: Actor) => actor.kind === 'npc' ? ['Lock On', 'Invade'] : ['Lock On', 'Scan', 'Bolster', 'Invade'];
 export const weaponItems = (actor: Actor) => actor.equipment.filter(i => i.category === 'weapons' || (i.category === 'pilot_gear' && /weapon/i.test(text(i.data.type))) || /weapon/i.test(text(i.data.type)) || i.damage.length > 0);
 export const actionBudget = (state: CombatTracker) => state.bracedUntil === state.turn ? 1 : 2;
 export const spentActions = (state: CombatTracker) => state.entries.reduce((n, e) => n + e.cost, 0);
+export const steadyAimActive = (state: CombatTracker | undefined, actor: Actor) => actor.kind === 'mech' && !!state?.steadyAim?.[actor.id];
+export function effectiveConditions(manual: string[], state: CombatTracker | undefined, actor: Actor): string[] {
+  return steadyAimActive(state, actor) && !manual.some(c => c.toLowerCase() === 'immobilized') ? [...manual, 'Immobilized'] : [...manual];
+}
+export const steadyAimAccuracy = (state: CombatTracker | undefined, actor: Actor, item: Equipment) => steadyAimActive(state, actor) && item.category === 'weapons' && text(item.data.type).trim().toLowerCase() === 'rifle' ? 1 : 0;
+export function endSteadyAim(previous: CombatTracker, actorId: string): CombatTracker {
+  const state = clone(previous);
+  if (state.steadyAim) delete state.steadyAim[actorId];
+  return normalizeCombat(state);
+}
 export function actionWarnings(state: CombatTracker, actor: Actor, action: CombatAction, payment: ActionPayment, options: string[] = [], conditions: string[] = []): string[] {
   const warnings: string[] = [];
   const cost = payment === 'standard' ? action.cost : 0;
@@ -124,7 +140,7 @@ export function weaponWarnings(actor: Actor, action: CombatAction, choices: Weap
     if (items[item.key]?.destroyed) warnings.push(`${item.name} is marked destroyed.`);
     if (item.loading && items[item.key]?.loaded === false) warnings.push(`${item.name} is unloaded.`);
     if (item.limited && (items[item.key]?.uses || 0) >= item.limited) warnings.push(`${item.name} has no limited uses remaining.`);
-    if (item.tags.some(t => /^ordnance\b/i.test(t)) && (state.moved || state.entries.length)) warnings.push(`${item.name}: verify Ordnance timing before firing.`);
+    if (item.tags.some(t => /^ordnance\b/i.test(t)) && (state.moved || state.entries.some(e => e.payment !== 'protocol'))) warnings.push(`${item.name}: verify Ordnance timing before firing.`);
   }
   if (auxiliary.length) warnings.push('Auxiliary follow-ups do not deal bonus damage; apply damage modifiers manually.');
   return [...new Set(warnings)];
@@ -134,6 +150,7 @@ export function recordAction(previous: CombatTracker, actor: Actor, action: Comb
   const state = clone(previous);
   const entry: CombatEntry = { id: state.nextId++, actorId: actor.id, action: clone(action), payment, cost: payment === 'standard' ? action.cost : 0, weapons: clone(weapons), options: [...options], warnings: [...warnings] };
   state.entries.push(entry);
+  if (actor.kind === 'mech' && action.effect === 'steady-aim' && payment === 'protocol') state.steadyAim = { ...state.steadyAim, [actor.id]: { entryId: entry.id } };
   if (payment === 'overcharge') state.freeActions = Math.max(0, state.freeActions - 1);
   if (payment === 'reaction') { state.reactionUsed = true; state.reactionUses[action.id] = (state.reactionUses[action.id] || 0) + 1; }
   if (action.id === 'brace') state.bracedUntil = state.turn + 1;
