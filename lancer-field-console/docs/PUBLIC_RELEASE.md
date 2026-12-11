@@ -1,10 +1,10 @@
-# Public release request
+# Public sheet update
 
 ## Submission
 
 - Title: **Sheet/Update/lancerfieldconsole**
 - Target: `Roll20/roll20-beacon-sheets:main`
-- Source branch: `FaustianDeal:release/lancer-field-console-public`
+- Source branch: `FaustianDeal:update/lancer-field-console-combat-status`
 - Sheet directory: `lancer-field-console/` (top-level, matching current deployment automation)
 - Game and family: **LANCER**. Publisher: **Massif Press**.
 - Rules: https://massif-press.itch.io/corebook-pdf-free
@@ -16,7 +16,7 @@
 
 The author credit and Roll20 contributor ID `224458` are present in `sheet.json`. The metadata describes the import workflow and manual combat tracking.
 
-The initial submission, [PR #187](https://github.com/Roll20/roll20-beacon-sheets/pull/187), was approved and merged on 8 December 2026. Its [build and deployment](https://github.com/Roll20/roll20-beacon-sheets/actions/runs/48145554524) succeeded. This follow-up requests review for public availability; a merged PR or uploaded assets alone do not establish that the sheet is selectable by every account.
+The initial submission, [PR #187](https://github.com/Roll20/roll20-beacon-sheets/pull/187), was approved and merged on 8 December 2026. Its [build and deployment](https://github.com/Roll20/roll20-beacon-sheets/actions/runs/48145554524) succeeded. The public-release request and Damage/Structure update, [PR #190](https://github.com/Roll20/roll20-beacon-sheets/pull/190), was merged on 10 December. This update adds Steady Aim, Accuracy sources, automatic critical damage, manufacturer logos, the Ordnance protocol fix and the derived status pill. A merged PR or uploaded assets alone do not establish that the sheet is selectable by every account.
 
 ## Local development after this handoff
 
@@ -52,6 +52,11 @@ This reusable checklist guides future checks; unchecked entries are not a fresh 
 - [ ] Check Limited and frequency-use boxes on pilot/mech/NPC and rule cards, including another authorized client's updates. Checked means spent; turning or starting a new activation must not reset the boxes. Verify backup/reimport preservation and read-only controls.
 - [ ] Check popped-out windows and representative Roll20 sheet sizes.
 - [ ] Verify Structure, Trauma, Hull and pilot-survival rolls show individual dice and the correct consequence in chat, preserving the GM whisper setting and 3D dice association. Confirm they never spend resources or actions, including on a one-Structure NPC, and that incomplete dice leave the outcome unresolved.
+- [ ] Activate Steady Aim: confirm its Immobilized source and Rifle Accuracy appear for both GM and player, persist through End turn/reactions, and expire on Start turn without removing manual Immobilized. Confirm chat lists Accuracy sources and cancellation totals, including whispers, and that non-Rifle rolls receive no Steady Aim bonus.
+- [ ] Check automatic criticals at a final attack total of 20+, per-weapon Normal/Critical overrides, and selection between targets' attack results. Verify chat linkage and 3D dice/whispers, action/turn resets, and that another client's sheet cannot see the local attack selector. NPC flat damage must remain unchanged.
+- [ ] Reimport without resetting resources to capture the frame manufacturer; verify its header logo and the unknown-manufacturer fallback.
+- [ ] Confirm Steady Aim/other Protocols do not trigger an Ordnance timing warning, while movement and non-Protocol actions still do.
+- [ ] Change HP, Structure, Stress and conditions from player/GM clients and confirm matching status pill labels/colors. Check its tooltip, Steady Aim Immobilized, shutdown, NPCs, and the distinction between pending damage/meltdown and destruction.
 - [ ] Roll20 confirms any additional Beacon SDK copyright attribution (npm declares ISC but provides no separate notice).
 
 ## After Roll20 approval/deployment

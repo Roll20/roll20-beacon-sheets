@@ -55,7 +55,7 @@ try {
   await expect(roller).toHaveText('STRUCTURE CHECKRoll Structure · 2d6');
   await page.getByLabel('Accuracy', { exact: true }).fill('3');
   await page.getByLabel('Modifier', { exact: true }).fill('7');
-  await page.getByLabel('Critical damage', { exact: true }).check();
+  await page.getByLabel('Assault Rifle damage mode', { exact: true }).selectOption('critical');
   await page.getByLabel('Overkill', { exact: true }).check();
   let before = await saved();
   await random([0.2, 0.8]); // 2, 5; Structure dice ignore accuracy/critical/overkill.

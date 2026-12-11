@@ -1,6 +1,8 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { pilotExample } from '../src/data/examples';
 import { readCharacter, importCharacter } from '../src/domain/importer';
+import { sourcedCheck } from '../src/domain/rolls';
+import { LocalAttackHistory, damageChoice } from '../src/domain/critical';
 const harness = vi.hoisted(() => ({ config: null as any, dispatch: { update: vi.fn(), roll: vi.fn(), post: vi.fn() } }));
 vi.mock('@roll20-official/beacon-sdk', () => ({ initRelay: async (config: any) => {
   harness.config = config;
@@ -11,6 +13,38 @@ import { connectBeacon } from '../src/adapters/beacon';
 const doc = () => importCharacter(readCharacter(JSON.stringify(pilotExample)), [], { mechIndex: 0, loadoutIndex: 0, choices: {} }).document!;
 describe('Beacon boundary (mock host, not live Roll20)', () => {
   beforeEach(() => vi.clearAllMocks());
+  it.each([false, true])('posts linked critical attacks and damage once without sharing selector state (whisper %s)', async whisper => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    const store = new LocalAttackHistory(), item = doc().actors[1].equipment.find(i => i.data.type === 'Rifle')!;
+    store.reset('action'); const ticket = store.begin('mech', item);
+    harness.dispatch.roll.mockResolvedValueOnce({ messageId: 'crit-attack', results: { result: { results: { result: 20, rolls: [{ sides: 20, dice: 1, results: [20] }] } } } });
+    const result = await adapter.roll({ actor: 'Mech', title: 'Rifle', expression: '1d20', whisper, attackContext: ticket.context });
+    store.complete(ticket, result.total);
+    expect(harness.dispatch.post.mock.lastCall![0].content).toContain('Critical if hit');
+    expect(harness.dispatch.post.mock.lastCall![0].messageId).toBe('crit-attack');
+    harness.dispatch.roll.mockResolvedValueOnce({ messageId: 'crit-damage', results: { result: { results: { result: 5, rolls: [{ sides: 6, dice: 2, results: [2, 5] }] } } } });
+    await adapter.roll({ actor: 'Mech', title: 'Rifle damage', expression: '2d6kh1', whisper, weaponDamage: damageChoice(store.get('mech', item.key)) });
+    const post = harness.dispatch.post.mock.lastCall![0];
+    expect(post.content).toContain('Critical damage · automatic · Attack 1: 20');
+    expect(post.messageId).toBe('crit-damage'); expect(post.options).toEqual(whisper ? { whisper: 'gm' } : {});
+    expect(harness.dispatch.roll).toHaveBeenCalledTimes(2); expect(harness.dispatch.post).toHaveBeenCalledTimes(2);
+    expect(harness.dispatch.update).not.toHaveBeenCalled();
+  });
+  it.each([false, true])('posts Accuracy sources under the original roll ID (whisper %s)', async whisper => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    harness.dispatch.roll.mockResolvedValue({ messageId: 'aim-roll', results: { result: { results: { result: 15, rolls: [{ sides: 20, dice: 1, results: [10] }, { sides: 6, dice: 1, results: [5] }] } } } });
+    const prepared = sourcedCheck(0, [{ label: 'Steady Aim', value: 1 }], 0);
+    const result = await adapter.roll({ actor: 'Mech', title: 'Rifle', whisper, ...prepared });
+    expect(harness.dispatch.roll).toHaveBeenCalledExactlyOnceWith({ rolls: { result: '1d20+0+1d6kh1' } });
+    expect(harness.dispatch.post).toHaveBeenCalledTimes(1);
+    const post = harness.dispatch.post.mock.lastCall![0];
+    expect(post.messageId).toBe('aim-roll');
+    expect(post.options).toEqual(whisper ? { whisper: 'gm' } : {});
+    expect(post.content).toContain('Steady Aim +1');
+    expect(post.content).toContain('d6: 5');
+    expect(result.accuracyContext).toEqual(prepared.accuracyContext);
+    expect(harness.dispatch.update).not.toHaveBeenCalled();
+  });
   it('persists one atomic attribute without replacing unrelated host data and ignores its echo', async () => {
     const events = { load: vi.fn(), permissions: vi.fn(), error: vi.fn() }; const adapter = await connectBeacon(events);
     await adapter.save(doc());

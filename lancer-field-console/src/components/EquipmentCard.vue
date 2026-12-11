@@ -8,6 +8,7 @@ import RulesBadge from './RulesBadge.vue';
 import { equipmentClassification } from '../domain/equipment';
 import { equipmentUsePools, spentUses, normalizeFrequencyUses } from '../domain/uses';
 import UseCheckboxes from './UseCheckboxes.vue';
+import CriticalDamageControls from './CriticalDamageControls.vue';
 const props = defineProps<{ item: Equipment; state?: ItemState; combat?: boolean; editable: boolean }>();
 const emit = defineEmits<{ action: [item: Equipment, action: EquipmentAction, index: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: ItemState[keyof ItemState]] }>();
 const usePools = computed(() => equipmentUsePools(props.item));
@@ -32,6 +33,7 @@ const weapon = computed(() => ['weapons'].includes(props.item.category) || props
       <button v-if="!item.noAttack" class="attack-button" :disabled="!editable || state?.destroyed" @click="emit('attack', item)">⌖ Attack</button>
       <button v-for="(damage, index) in item.damage" :key="index" :disabled="!editable || state?.destroyed" @click="emit('damage', item, index)">{{ damage.expression }} <span>{{ damage.type }}</span></button>
     </div>
+    <CriticalDamageControls :item="item" :disabled="!editable || !!state?.destroyed" />
     <details v-if="html" :open="!combat"><summary>Rules &amp; effects</summary><div class="rules-copy" v-html="html"></div></details>
     <section v-if="actions.length" class="equipment-actions" aria-label="Actions and reactions">
       <div v-for="(action, index) in actions" :key="index" class="equipment-action">

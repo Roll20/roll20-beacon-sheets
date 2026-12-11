@@ -19,6 +19,7 @@ export interface PortraitCrop { source: string; zoom: number; x: number; y: numb
 export interface WeaponMount { id: string; label: string; equipmentKeys: string[] }
 export interface Actor {
   id: string; kind: Kind; name: string; subtitle: string; portrait: string;
+  manufacturer?: string;
   stats: Record<string, number>; statSource: string; equipment: Equipment[];
   initialResources: Record<string, Resource>; initialItems: Record<string, ItemState>;
   initialConditions: string[]; notes: string;
