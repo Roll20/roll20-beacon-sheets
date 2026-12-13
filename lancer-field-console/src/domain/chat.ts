@@ -1,10 +1,14 @@
-import { accuracySummary, diceBreakdown, escapeHTML, type DiceBreakdown, type RollRequest } from './rolls';
-import { resolveDamageRoll, damageContextLabel } from './damage';
+import { accuracySummary, diceBreakdown, escapeHTML, resolveRoll, type DiceBreakdown, type RollRequest, type RollResult } from './rolls';
+import { damageContextLabel } from './damage';
 import { damageSummary, isCriticalAttack } from './critical';
 
 export function renderRollCard(request: RollRequest, total: number, dice: DiceBreakdown = diceBreakdown(request.expression, undefined)): string {
+  return renderRollResult(resolveRoll(request, total, dice, false));
+}
+
+export function renderRollResult(request: RollResult): string {
+  const { dice, outcome, total, reliableNote } = request;
   const theme = request.theme === 'light' ? 'light' : 'dark';
-  const outcome = resolveDamageRoll(request.damageContext, dice, total);
   const identity = request.callsign?.trim() || request.actor;
   const actor = identity === request.actor ? '' : `<span>${escapeHTML(request.actor)}</span>`;
   const groups = dice.groups.map(g => `<div class="lancer-dice-group"><span class="lancer-dice-label">${escapeHTML(g.label)}</span><div class="lancer-dice-faces">` +
@@ -19,7 +23,8 @@ export function renderRollCard(request: RollRequest, total: number, dice: DiceBr
   return `<div class="lancer-roll lancer-roll--${theme}">` +
     `<div class="lancer-roll-actor"><b>${escapeHTML(identity)}</b>${actor}</div>` +
     `<div class="lancer-roll-banner"><h3>${escapeHTML(request.title)}</h3></div>` +
-    `<div class="lancer-roll-result"><strong>${outcome ? outcome.value ?? '—' : total}</strong><span>${escapeHTML(outcome?.label || 'Total')}</span></div>` + critical + breakdown + sources + damage +
+    `<div class="lancer-roll-result"><strong>${outcome ? outcome.value ?? '—' : total}</strong><span>${escapeHTML(outcome?.label || (request.weaponDamage?.reliable ? 'Damage' : 'Total'))}</span></div>` + critical + breakdown +
+    (reliableNote ? `<div class="lancer-roll-damage-context">${escapeHTML(reliableNote)}</div>` : '') + sources + damage +
     (outcome ? `<div class="lancer-damage-outcome"><b>${escapeHTML(outcome.title)}</b><p>${escapeHTML(outcome.description)}</p><small>${escapeHTML(damageContextLabel(request.damageContext!))} · Apply changes manually.</small></div>` : '') +
     `<div class="lancer-roll-formula">${escapeHTML(request.expression)}</div></div>`;
 }

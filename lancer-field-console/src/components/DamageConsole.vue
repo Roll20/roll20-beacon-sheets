@@ -26,7 +26,7 @@ async function run(context: DamageRollContext) {
 }
 function followUp() {
   const context = result.value?.damageContext, kind = result.value?.outcome?.followUp;
-  if (kind && context && context.kind !== 'survival') void run({ kind, remaining: context.remaining, maximum: context.maximum });
+  if (kind && context && 'remaining' in context) void run({ kind, remaining: context.remaining, maximum: context.maximum });
 }
 </script>
 

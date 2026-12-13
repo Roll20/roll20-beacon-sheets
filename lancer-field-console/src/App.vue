@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, nextTick, provide, reactive } from 'vue';
 import EquipmentCard from './components/EquipmentCard.vue';
+import DuelistPanel from './components/DuelistPanel.vue';
+import { duelistRank, learnedDuelist, validPool } from './domain/duelist';
 import ManufacturerMark from './components/ManufacturerMark.vue';
 import ActorStatusPill from './components/ActorStatusPill.vue';
 import EquipmentLoadout from './components/EquipmentLoadout.vue';
+import { damageOptions } from './domain/equipment';
 import CombatConsole from './components/CombatConsole.vue';
 import DamageConsole from './components/DamageConsole.vue';
-import type { DamageRollContext } from './domain/damage';
+import type { DamageRollContext, OutcomeContext } from './domain/damage';
 import { LocalAttackHistory, damageChoice, damageSummary, emptyAttackHistory, isCriticalAttack, type AttackContext, type DamageContext } from './domain/critical';
 import { criticalControlsKey } from './components/criticalControls';
 import ConditionButton from './components/ConditionButton.vue';
@@ -154,7 +157,7 @@ function condition(name: string) {
   if (!combat.value || !editable.value || !name.trim()) return;
   const i = combat.value.conditions.indexOf(name); if (i >= 0) combat.value.conditions.splice(i, 1); else combat.value.conditions.push(name.slice(0, 80)); newCondition.value = ''; save();
 }
-async function roll(title: string, expression: string, damageContext?: DamageRollContext, accuracyContext?: RollAccuracy, attackContext?: AttackContext, weaponDamage?: DamageContext) {
+async function roll(title: string, expression: string, damageContext?: OutcomeContext, accuracyContext?: RollAccuracy, attackContext?: AttackContext, weaponDamage?: DamageContext) {
   if (!actor.value || !editable.value || rolling.value) return;
   rolling.value = true;
   try {
@@ -162,7 +165,10 @@ async function roll(title: string, expression: string, damageContext?: DamageRol
     const result = offline ? previewRoll(request) : await host!.roll(request);
     rolls.value = [result, ...rolls.value].slice(0, 20); error.value = '';
     return result;
-  } catch (e) { report(e); } finally { rolling.value = false; }
+  } catch (e) {
+    report(e);
+    if (damageContext?.kind === 'deflect') error.value += ` Deflect spent ${damageContext.dice}d6. Check chat before rolling again. Use + on Duelist to restore dice if needed.`;
+  } finally { rolling.value = false; }
 }
 async function damageCheck(context: DamageRollContext) {
   if (!actor.value) return;
@@ -178,14 +184,35 @@ async function check(title: string, bonus: number, sources: AccuracySource[] = [
     return await roll(title, prepared.expression, damageContext, prepared.accuracyContext, attackContext);
   } catch (e) { report(e); }
 }
-function updateCombatActions(state: CombatTracker) { if (!editable.value || !document.value) return; document.value.combatActions = state; save(); }
+function adjustDuelist(value: number | boolean) {
+  const doc = document.value;
+  if (!editable.value || rolling.value || !doc) return;
+  const item = learnedDuelist(doc);
+  if (!item) return;
+  if (typeof value === 'boolean' && duelistRank(item) === 3) doc.unstoppableUsed = value;
+  else if (validPool(value)) doc.blademasterDice = value;
+  else return;
+  save();
+}
+function updateCombatActions(state: CombatTracker, deflectDice?: number) {
+  const doc = document.value;
+  if (!editable.value || !doc || rolling.value) return;
+  if (deflectDice !== undefined) {
+    const available = doc.blademasterDice ?? 0;
+    if (actor.value?.kind !== 'mech' || !learnedDuelist(doc) || !validPool(deflectDice) || !deflectDice || available < deflectDice) return;
+    doc.blademasterDice = available - deflectDice;
+  }
+  doc.combatActions = state;
+  save();
+  if (deflectDice) void roll('Duelist // Deflect', `${deflectDice}d6`, { kind: 'deflect', dice: deflectDice });
+}
 async function chooseAttack(item: Equipment) {
   if (!editable.value || rolling.value) return;
   view.value = 'Combat'; await nextTick(); combatConsole.value?.selectAttack(item);
 }
-async function chooseFeature(item: Equipment, action: EquipmentAction, index: number) {
+async function chooseFeature(item: Equipment, action: EquipmentAction, index: number, dice?: number) {
   if (!editable.value || rolling.value) return;
-  view.value = 'Combat'; await nextTick(); combatConsole.value?.selectFeature(item, action, index);
+  view.value = 'Combat'; await nextTick(); combatConsole.value?.selectFeature(item, action, index, dice);
 }
 async function attack(item: Equipment) {
   const owner = actor.value;
@@ -197,8 +224,10 @@ async function attack(item: Equipment) {
 }
 function damage(item: Equipment, index: number) {
   if (!actor.value || !editable.value || rolling.value) return;
-  const context = damageChoice(attackHistory.get(actor.value.id, item.key));
-  try { void roll(`${item.name} · ${item.damage[index].type}${context.critical ? ' · CRITICAL' : ''}`, damageExpression(item.damage[index].expression, context.critical, overkill.value), undefined, undefined, undefined, context); } catch (e) { report(e); }
+  const option = damageOptions(item)[index];
+  if (!option) return;
+  const context = damageChoice(attackHistory.get(actor.value.id, item.key), item);
+  try { void roll(`${item.name} · ${option.type}${context.critical ? ' · CRITICAL' : ''}`, damageExpression(option.expression, context.critical, overkill.value), undefined, undefined, undefined, context); } catch (e) { report(e); }
 }
 function exportBackup() {
   if (!document.value) return;
@@ -248,7 +277,7 @@ function correctStat(key: string, event: Event) {
         <template v-if="view !== 'Import details'">
           <section class="stats-grid" aria-label="Statistics"><div v-for="key in statList" :key="key" class="stat-cell"><span>{{ statLabels[key] || key }}</span><strong>{{ actor.stats[key] }}</strong></div></section>
           <div class="roll-controls"><label>Accuracy <input v-model.number="accuracy" type="number" min="0" max="20"></label><label>Difficulty <input v-model.number="difficulty" type="number" min="0" max="20"></label><label>Modifier <input v-model.number="modifier" type="number" min="-100" max="100"></label><label><input v-model="overkill" type="checkbox"> Overkill</label><label v-if="document.kind === 'npc' || gm"><input v-model="whisper" type="checkbox"> Whisper GM</label></div>
-          <p class="control-hint">Apply situational bonuses and effects manually. Guided actions track action costs; damage and resource changes remain manual.</p>
+          <p class="control-hint">Guided actions track action costs. Apply damage and situational effects manually.</p>
 
           <CombatConsole v-if="view === 'Combat'" ref="combatConsole" :scope="sectionScope" :actor="actor" :document="document" :items="combat.items" :conditions="conditions" :editable="editable && !rolling" @change="updateCombatActions" @attack="attack" @damage="damage" @check="check" />
 
@@ -263,10 +292,19 @@ function correctStat(key: string, event: Event) {
 
           <CollapsibleSection :scope="sectionScope" section-id="checks" class="checks-section" :title="actor.kind === 'pilot' ? 'PILOT CHECKS' : 'MECH SKILLS & SAVES'" meta="ROLL D20"><div v-if="actor.kind === 'pilot'" class="check-grid"><button v-for="t in document.triggers" :key="t.name" :disabled="!editable || rolling" :title="t.description" @click="check(t.name, t.bonus)">{{ t.name }} <b>+{{ t.bonus }}</b></button></div><div v-else class="check-grid"><div v-for="k in ['hull', 'agi', 'sys', 'eng']" :key="k" class="hase"><span>{{ statLabels[k] }}</span><strong>{{ actor.stats[k] >= 0 ? '+' : '' }}{{ actor.stats[k] || 0 }}</strong><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} check`, actor.stats[k] || 0)">Check</button><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} save`, actor.stats[k] || 0)">Save</button></div></div><button v-if="actor.kind !== 'pilot'" class="tech-button" :disabled="!editable || rolling" @click="check('Tech attack', actor.stats.techAttack || 0)">⌘ Tech attack +{{ actor.stats.techAttack || 0 }}</button></CollapsibleSection>
 
-          <EquipmentLoadout :scope="sectionScope" :actor="actor" :items="combat.items" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="itemState" />
-          <CollapsibleSection v-if="document.rules.length" :scope="sectionScope" section-id="rules" title="TALENTS, TRAITS &amp; CORE SYSTEMS"><div class="equipment-grid"><EquipmentCard v-for="item in document.rules" :key="item.key" :item="item" :state="document.ruleItems?.[item.key]" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="(key, field, value) => itemState(key, field, value, true)" /></div></CollapsibleSection>
+          <EquipmentLoadout :scope="sectionScope" :actor="actor" :items="combat.items" :combat="view === 'Combat'" :editable="editable && !rolling" @paint="roll($event.name, '1d6', { kind: 'paint' })" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="itemState" />
+          <CollapsibleSection v-if="document.rules.length" :scope="sectionScope" section-id="rules" title="TALENTS, TRAITS &amp; CORE SYSTEMS">
+            <div class="equipment-grid">
+              <EquipmentCard v-for="item in document.rules" :key="item.key" :item="item" :state="document.ruleItems?.[item.key]" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="(key, field, value) => itemState(key, field, value, true)">
+                <template #duelist>
+                  <DuelistPanel :item="item" :dice="document.blademasterDice ?? 0" :used="!!document.unstoppableUsed"
+                    :editable="editable && !rolling" :can-act="actor.kind === 'mech'" @dice="adjustDuelist" @used="adjustDuelist" @action="chooseFeature" />
+                </template>
+              </EquipmentCard>
+            </div>
+          </CollapsibleSection>
           <CollapsibleSection :scope="sectionScope" section-id="notes" class="notes" title="FIELD NOTES"><textarea v-model="combat.notes" :disabled="!editable" aria-label="Field notes" placeholder="Objectives, reminders, and the things worth remembering…" @change="save"></textarea></CollapsibleSection>
-          <CollapsibleSection v-if="rolls.length" :scope="sectionScope" section-id="rolls" class="roll-history" aria-live="polite" :title="offline ? 'PREVIEW ROLLS' : 'RECENT ROLLS'" :meta="offline ? 'NOT SENT TO ROLL20' : 'POSTED TO CHAT'"><div v-for="(r, i) in rolls" :key="i" class="roll-result"><div><b>{{ r.title }}</b><small>{{ r.actor }} · {{ r.expression }}{{ r.whisper ? ' · GM' : '' }}</small><small>{{ r.detail }}</small><small v-if="isCriticalAttack(r.attackContext, r.total)">Critical if hit</small><small v-if="r.weaponDamage">{{ damageSummary(r.weaponDamage) }}</small><template v-if="r.accuracyContext?.sources.length"><small>Accuracy: {{ r.accuracyContext.sources.map(s => `${s.label} +${s.value}`).join(' · ') }}</small><small>{{ accuracySummary(r.accuracyContext) }}</small></template><template v-if="r.outcome"><small>{{ r.outcome.label }} · {{ r.outcome.title }}</small><small>{{ r.outcome.description }}</small></template></div><strong>{{ r.outcome ? r.outcome.value ?? '—' : r.total }}</strong></div></CollapsibleSection>
+          <CollapsibleSection v-if="rolls.length" :scope="sectionScope" section-id="rolls" class="roll-history" aria-live="polite" :title="offline ? 'PREVIEW ROLLS' : 'RECENT ROLLS'" :meta="offline ? 'NOT SENT TO ROLL20' : 'POSTED TO CHAT'"><div v-for="(r, i) in rolls" :key="i" class="roll-result"><div><b>{{ r.title }}</b><small>{{ r.actor }} · {{ r.expression }}{{ r.whisper ? ' · GM' : '' }}</small><small>{{ r.detail }}</small><small v-if="r.reliableNote">{{ r.reliableNote }}</small><small v-if="isCriticalAttack(r.attackContext, r.total)">Critical if hit</small><small v-if="r.weaponDamage">{{ damageSummary(r.weaponDamage) }}</small><template v-if="r.accuracyContext?.sources.length"><small>Accuracy: {{ r.accuracyContext.sources.map(s => `${s.label} +${s.value}`).join(' · ') }}</small><small>{{ accuracySummary(r.accuracyContext) }}</small></template><template v-if="r.outcome"><small>{{ r.outcome.label }} · {{ r.outcome.title }}</small><small>{{ r.outcome.description }}</small></template></div><strong>{{ r.outcome ? r.outcome.value ?? '—' : r.total }}</strong></div></CollapsibleSection>
         </template>
 
         <section v-else class="import-details"><h3>IMPORT RECORD</h3><p>{{ actor.statSource }}</p><p>{{ document.importedAt }}</p><div v-if="document.warnings.length" class="warning-box"><p v-for="w in document.warnings" :key="w">{{ w }}</p></div><h3>CONTENT PACKS</h3><p v-if="!document.packs.length">Resolved from the character export.</p><p v-for="p in document.packs" :key="p.name">{{ p.name }} · {{ p.version }}</p><details><summary>Correct statistics manually</summary><p>Use this for custom rules the importer cannot calculate. Reimporting replaces these corrections.</p><div class="correction-grid"><label v-for="(value, key) in actor.stats" :key="key">{{ statLabels[key] || key }}<input type="number" :value="value" :disabled="!editable" @change="correctStat(key, $event)"></label></div></details><p class="control-hint">This sheet is a play surface. Build and level characters in COMP/CON, then import again.</p></section>

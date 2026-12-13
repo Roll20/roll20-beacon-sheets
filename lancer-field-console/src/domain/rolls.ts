@@ -1,13 +1,14 @@
-import { resolveDamageRoll, type DamageRollContext, type DamageOutcome } from './damage';
+import { resolveDamageRoll, type OutcomeContext, type DamageOutcome } from './damage';
 import type { Equipment } from './types';
 import type { AttackContext, DamageContext } from './critical';
+import { reliableResult } from './reliable';
 export interface AccuracySource { label: string; value: number }
 export interface RollAccuracy { sources: AccuracySource[]; accuracy: number; difficulty: number; net: number }
-export interface RollRequest { title: string; expression: string; actor: string; callsign?: string; whisper: boolean; theme?: 'dark' | 'light'; damageContext?: DamageRollContext; accuracyContext?: RollAccuracy; attackContext?: AttackContext; weaponDamage?: DamageContext }
+export interface RollRequest { title: string; expression: string; actor: string; callsign?: string; whisper: boolean; theme?: 'dark' | 'light'; damageContext?: OutcomeContext; accuracyContext?: RollAccuracy; attackContext?: AttackContext; weaponDamage?: DamageContext }
 export interface DieFace { value: number; discarded?: boolean }
 export interface DiceGroup { label: string; sides: number; faces: DieFace[]; note?: string }
 export interface DiceBreakdown { groups: DiceGroup[]; modifiers: number[]; unavailable: boolean }
-export interface RollResult extends RollRequest { total: number; detail: string; offline: boolean; dice?: DiceBreakdown; outcome?: DamageOutcome }
+export interface RollResult extends RollRequest { total: number; detail: string; offline: boolean; dice: DiceBreakdown; outcome?: DamageOutcome; reliableNote?: string }
 interface Term { sign: number; count: number; sides: number; keep?: number; reroll: boolean; flat?: number }
 
 export function parseExpression(input: string): Term[] {
@@ -62,6 +63,11 @@ export function damageExpression(expression: string, critical = false, overkill 
   return parseExpression(expression).map((t, i) => `${t.sign < 0 ? '-' : i ? '+' : ''}${t.flat !== undefined ? t.flat : `${t.count * (critical ? 2 : 1)}d${t.sides}${overkill || t.reroll ? 'r1' : ''}${critical ? `kh${t.keep || t.count}` : t.keep ? `kh${t.keep}` : ''}`}`).join('');
 }
 
+export function resolveRoll(request: RollRequest, rolled: number, dice: DiceBreakdown, offline: boolean): RollResult {
+  const damage = reliableResult(rolled, request.attackContext?.reliable, request.weaponDamage?.reliable);
+  return { ...request, ...damage, dice, detail: describeDice(dice), offline, outcome: resolveDamageRoll(request.damageContext, dice, rolled) };
+}
+
 export function previewRoll(request: RollRequest, random = Math.random): RollResult {
   let total = 0;
   const groups: { sides: number; dice: number; results: number[] }[] = [];
@@ -79,7 +85,7 @@ export function previewRoll(request: RollRequest, random = Math.random): RollRes
     groups.push({ sides: t.sides, dice: t.count, results: dice });
   }
   const dice = diceBreakdown(request.expression, groups);
-  return { ...request, total, dice, detail: describeDice(dice), offline: true, outcome: resolveDamageRoll(request.damageContext, dice, total) };
+  return resolveRoll(request, total, dice, true);
 }
 
 // Accept only Beacon's documented grouped results. Do not infer missing faces

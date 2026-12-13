@@ -37,6 +37,8 @@ The **Character** and **Combat** views share the same data. Attacks, checks, sav
 
 Cards show **uses spent** checkboxes for Limited charges and explicit action frequencies such as **1/scene**, **1/round**, or **once per mission**. Checked means spent; checking a box marks uses through that box, and unchecking restores uses from that box onward. All refreshes are manual, including round/turn frequencies: Start turn, End turn, Other character's turn, attacks, and feature buttons do not change these boxes. Limited charges and frequency restrictions have separate pools; alternative actions inheriting the same card frequency share one pool. Existing imported charge counts and effective Limited capacity are retained. These trackers work for pilot, mech, and NPC equipment, plus frequency-limited talents/traits/core-system cards. Rule-card tracking is shared across the pilot and mech. Counts save with the character, survive matching reimports and backups, and respect read-only permissions. Limits written only in arbitrary rules prose are not inferred. Homebrew pools above 100 uses use a numeric counter to keep the card manageable.
 
+**Reliable** sets a minimum for weapon damage after critical dice, Overkill and modifiers. Attack results show the damage on a miss. You decide whether the attack hit. When the minimum raises damage, the result shows the original roll and the adjustment. For weapons with several separately rolled damage components, apply the minimum once to the combined damage manually. Resolve Armor and Resistance afterward.
+
 ### Combat action console
 
 **Critical damage** is selected per weapon. Eligible melee/ranged attacks totaling **20+ after modifiers** show **Critical if hit**; the target's defenses and avoidance effects still need adjudication. Damage mode defaults to **Auto**, using that weapon's latest successful attack. **Normal** and **Critical** override it. Multiple attacks in the same action expose an **Attack result** selector so different targets can use the appropriate result. The equipment card and active-action controls share the selection, while Barrage weapons remain independent. Damage still requires clicking its button. Standard criticals double dice and keep the original number, without doubling flat damage; special talent/on-critical effects remain manual. Tech attacks, checks, saves and unclassified feature attacks do not trigger automatic criticals.
@@ -60,6 +62,12 @@ Selected Quick/Full Actions stay green while their choices are open, and the she
 The green **Start turn** (players) or **Start activation** (NPCs) button on the right side of the Combat Actions header remains visible when collapsed and refreshes the action pool and individual reaction uses. **Undo**, the red **End turn** button, and **Other character's turn** remain visible in the expanded section's regular footer. **Other character's turn** refreshes only the per-turn reaction allowance; it does not restore spent Overwatch uses. **End turn** marks the character as outside their turn. The console tracks current actions without displaying turn or round numbers or counting NPC activations; NPCs show only their imported allowance per round. These controls do not synchronize with Roll20's turn order. Brace carries its next-turn action restriction; Prepare holds the selected quick action until triggered, dropped, or the next own turn. Special timing exceptions remain subject to table adjudication.
 
 Tracking is saved with the Roll20 character and included in sheet backups. Matching reimports preserve it; replacing the character or explicitly resetting imported state clears it. **Undo** restores recent action-tracker changes in the current console session without reversing chat messages or resource edits; it becomes unavailable after another client's tracking update. Existing saves work without reimport. If an old NPC save lacks an accurate activation allowance, reimport its current COMP/CON export or correct **activations** under Import Details.
+
+**Duelist** unlocks a shared **Blademaster Dice** tracker at Rank 2. On the Duelist card, use **+** after a qualifying Main Melee hit (once per round, up to three dice). Use **−** for Parry, Feint and Trip, and **Clear dice** when the scene ends. At Rank 3, **Unstoppable** offers a free Ram or Grapple after a melee hit on your turn. Subtract one die and mark the shared once-per-round checkbox manually. Uncheck it at the next round. Turn controls leave both trackers alone.
+
+With your mech selected, choose **Deflect**, select how many dice to spend, and confirm **Roll Deflect**. This records the reaction and spends the dice automatically. Any 5 or 6 grants Resistance to the triggering attack's damage, heat and burn. Apply the effect manually. Cancelling before confirmation spends nothing. Combat Undo does not refund dice. If posting fails, check chat and use **+** to correct the pool as needed.
+
+The pool starts at the saved COMP/CON counter when available, otherwise zero. Matching reimports and backups preserve the tracker. Existing sheets with the Duelist talent and rank already recorded can use these controls after refreshing.
 
 Run `node scripts/combat-smoke.mjs` for the isolated player/NPC browser checks. Set `UPDATE_PREVIEW=1` only when intentionally regenerating the published screenshot with `scripts/smoke.mjs`.
 
@@ -125,6 +133,7 @@ node scripts/chat-smoke.mjs
 node scripts/equipment-smoke.mjs
 node scripts/damage-smoke.mjs
 node scripts/steady-aim-smoke.mjs
+node scripts/duelist-smoke.mjs
 node scripts/critical-smoke.mjs
 node scripts/check-release.mjs
 ```

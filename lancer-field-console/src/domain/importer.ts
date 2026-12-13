@@ -1,4 +1,5 @@
 import { normalizeCombat } from './combat';
+import { learnedDuelist, importedDice, normalizeDuelist } from './duelist';
 import { canonical, parseJSON } from './packs';
 import { calculateStats, combatData, numericStats } from './stats';
 import { resolvePortrait } from './portraits';
@@ -234,12 +235,18 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
     packs: packs.map(p => ({ name: p.name, version: p.version })), warnings: uniqueIssues.map(i => i.message),
     state: Object.fromEntries(actors.map(a => [a.id, { resources: clone(a.initialResources), items: clone(a.initialItems), conditions: [...a.initialConditions], notes: a.notes }])),
   };
+  if (learnedDuelist(document)) document.blademasterDice = importedDice(raw, raw.mechs?.[options.mechIndex]);
   return { document, issues: uniqueIssues };
 }
 
 export function reimport(next: SheetDocument, previous: SheetDocument | null, reset = false): SheetDocument {
   const result = clone(next);
   if (!previous || reset || next.sourceId !== previous.sourceId) return result;
+  if (learnedDuelist(previous) && learnedDuelist(result)) {
+    result.blademasterDice = previous.blademasterDice ?? result.blademasterDice;
+    result.unstoppableUsed = previous.unstoppableUsed;
+    normalizeDuelist(result);
+  }
   if (previous.combatActions) result.combatActions = normalizeCombat(previous.combatActions);
   if (previous.ruleItems) result.ruleItems = Object.fromEntries(result.rules.filter(item => previous.ruleItems?.[item.key]).map(item => [item.key, clone(previous.ruleItems![item.key])]));
   for (const actor of result.actors) {

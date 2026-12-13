@@ -1,10 +1,11 @@
 import type { Equipment } from './types';
+import { weaponReliable, type Reliable } from './reliable';
 
 export type DamageMode = 'auto' | 'normal' | 'critical';
-export interface AttackContext { actorId: string; weaponKey: string; scope: string; sequence: number; eligible: boolean }
+export interface AttackContext { actorId: string; weaponKey: string; scope: string; sequence: number; eligible: boolean; reliable?: Reliable }
 export interface AttackResult { id: number; ordinal: number; total: number; critical: boolean }
 export interface WeaponAttackHistory { mode: DamageMode; rolls: AttackResult[]; selected?: number; pending?: number; failed?: boolean; ordinal: number }
-export interface DamageContext { mode: DamageMode; critical: boolean; attack?: AttackResult }
+export interface DamageContext { mode: DamageMode; critical: boolean; attack?: AttackResult; reliable?: Reliable }
 export interface AttackTicket { context: AttackContext; generation: number; ordinal: number }
 
 export function criticalEligible(item: Equipment): boolean {
@@ -18,9 +19,10 @@ export function criticalEligible(item: Equipment): boolean {
 }
 export const isCriticalAttack = (context: AttackContext | undefined, total: number) => !!context?.eligible && Number.isFinite(total) && total >= 20;
 export const emptyAttackHistory = (): WeaponAttackHistory => ({ mode: 'auto', rolls: [], ordinal: 0 });
-export function damageChoice(state: WeaponAttackHistory): DamageContext {
+export function damageChoice(state: WeaponAttackHistory, item?: Equipment): DamageContext {
   const attack = state.rolls.find(r => r.id === state.selected);
-  return { mode: state.mode, critical: state.mode === 'critical' || (state.mode === 'auto' && !!attack?.critical), ...(attack ? { attack: { ...attack } } : {}) };
+  return { mode: state.mode, critical: state.mode === 'critical' || (state.mode === 'auto' && !!attack?.critical),
+    reliable: item && weaponReliable(item), ...(attack ? { attack: { ...attack } } : {}) };
 }
 export function damageSummary(context: DamageContext): string {
   const result = context.critical ? 'Critical damage' : 'Normal damage';
@@ -39,7 +41,7 @@ export class LocalAttackHistory {
   begin(actorId: string, item: Equipment): AttackTicket {
     const key = this.key(actorId, item.key), previous = this.get(actorId, item.key), sequence = ++this.sequence;
     this.weapons[key] = { mode: 'auto', rolls: previous.rolls, ordinal: previous.ordinal + 1, pending: sequence };
-    return { context: { actorId, weaponKey: item.key, scope: this.scope, sequence, eligible: criticalEligible(item) }, generation: this.generation, ordinal: previous.ordinal + 1 };
+    return { context: { actorId, weaponKey: item.key, scope: this.scope, sequence, eligible: criticalEligible(item), reliable: weaponReliable(item) }, generation: this.generation, ordinal: previous.ordinal + 1 };
   }
   current(ticket: AttackTicket) {
     const c = ticket.context;

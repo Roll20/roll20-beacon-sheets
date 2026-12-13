@@ -5,6 +5,7 @@ export type DamageRollContext =
   | { kind: 'structure'; remaining: number; maximum: number; dice: number }
   | { kind: 'trauma' | 'hull'; remaining: number; maximum: number }
   | { kind: 'survival' };
+export type OutcomeContext = DamageRollContext | { kind: 'deflect'; dice: number } | { kind: 'paint' };
 export interface DamageOutcome {
   title: string; description: string; label: string; value?: number;
   followUp?: 'trauma' | 'hull'; lowest?: number;
@@ -34,24 +35,39 @@ export function structureCheck(resource: Resource | undefined) {
   return { remaining, maximum: maximum!, dice, context: { kind: 'structure', remaining, maximum: maximum!, dice } as DamageRollContext & { kind: 'structure' } };
 }
 
-export function damageContextLabel(context: DamageRollContext): string {
+export function damageContextLabel(context: OutcomeContext): string {
+  if (context.kind === 'paint') return 'Once per Full Repair';
+  if (context.kind === 'deflect') return `${context.dice}d6 spent · Any 5+ succeeds`;
   return context.kind === 'survival' ? 'Pilot survival · 0 HP' : `${context.remaining}/${context.maximum} Structure after loss`;
 }
 
-export function resolveDamageRoll(context: DamageRollContext | undefined, dice: DiceBreakdown | undefined, total: number): DamageOutcome | undefined {
+export function resolveDamageRoll(context: OutcomeContext | undefined, dice: DiceBreakdown | undefined, total: number): DamageOutcome | undefined {
   if (!context) return;
   const unavailable: DamageOutcome = { title: 'Outcome unavailable', label: 'Unresolved', description: 'Complete, consistent individual dice were not returned. Resolve the result manually; no automatic reroll was made.' };
-  if (context.kind !== 'survival' && (!Number.isSafeInteger(context.remaining) || !Number.isSafeInteger(context.maximum) || context.remaining < 1 || context.maximum <= context.remaining)) return unavailable;
+  if ('remaining' in context && (!Number.isSafeInteger(context.remaining) || !Number.isSafeInteger(context.maximum) || context.remaining < 1 || context.maximum <= context.remaining)) return unavailable;
   if (context.kind === 'hull') {
     if (context.remaining !== 2 || !Number.isFinite(total)) return unavailable;
     return { value: total, label: 'Hull check · 10+', title: total >= 10 ? 'Hull Check Passed' : 'Mech Destroyed', description: total >= 10 ? 'The mech is Stunned until the end of your next turn.' : 'The Hull check failed. The mech is destroyed.' };
   }
-  const count = context.kind === 'structure' ? context.dice : 1;
+  const count = context.kind === 'structure' || context.kind === 'deflect' ? context.dice : 1;
   if (!Number.isSafeInteger(count) || count < 1 || count > 100 || (context.kind === 'structure' && count !== context.maximum - context.remaining)) return unavailable;
   if (!dice || dice.unavailable || dice.modifiers.length || dice.groups.length !== 1) return unavailable;
   const group = dice.groups[0], faces = group.faces.map(f => f.value);
   if (group.sides !== 6 || group.note || faces.length !== count || group.faces.some(f => f.discarded) || faces.some(v => !Number.isInteger(v) || v < 1 || v > 6) || faces.reduce((a, b) => a + b, 0) !== total) return unavailable;
+  if (context.kind === 'deflect') {
+    if (count > 3) return unavailable;
+    const highest = { value: Math.max(...faces), label: 'Highest die · 5+' };
+    return highest.value >= 5
+      ? { ...highest, title: 'Success — Resistance', description: 'Gain Resistance to all damage, heat and burn from the triggering attack.' }
+      : { ...highest, title: 'Failed — No Resistance', description: 'No die reached 5. Deflect grants no Resistance to this attack.' };
+  }
   const value = Math.min(...faces);
+  if (context.kind === 'paint') {
+    const label = '6 succeeds';
+    return value === 6
+      ? { value, label, title: 'Scratched Paint', description: 'Ignore the triggering damage and return to 1 HP.' }
+      : { value, label, title: 'No Effect', description: 'Resolve Structure damage normally.' };
+  }
   if (context.kind === 'survival') {
     const rule = survivalRules[value === 6 ? 0 : value === 1 ? 2 : 1];
     return { value, label: 'Survival die', title: rule.title, description: rule.description };

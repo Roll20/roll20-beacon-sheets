@@ -1,5 +1,17 @@
 import { record, text, type Actor, type Equipment } from './types';
 
+// COMP/CON describes these options in rules text. Derive them for saved loadouts too.
+export function damageOptions(item: Equipment): (Equipment['damage'][number] & { hint?: string })[] {
+  const [base] = item.damage;
+  if (item.category !== 'weapons' || item.id !== 'mw_bristlecrown_flechette_launcher' ||
+      item.damage.length !== 1 || base.expression !== '1') return item.damage;
+  return [base, { ...base, expression: '3', hint: 'Against Grappled or Biological targets' }];
+}
+
+export function isCustomPaintJob(item: Equipment): boolean {
+  return item.category === 'systems' && item.id === 'ms_custom_paint_job';
+}
+
 const readable = (value: unknown) => {
   const label = text(value).trim().replaceAll('_', ' ').replace(/\s+/g, ' ');
   const known: Record<string, string> = { weapon: 'Weapon', system: 'System', reaction: 'Reaction', trait: 'Trait', tech: 'Tech', armor: 'Armor', gear: 'Gear', auxiliary: 'Auxiliary', main: 'Main', heavy: 'Heavy', superheavy: 'Superheavy', rifle: 'Rifle', cannon: 'Cannon', launcher: 'Launcher', nexus: 'Nexus', melee: 'Melee', cqb: 'CQB' };

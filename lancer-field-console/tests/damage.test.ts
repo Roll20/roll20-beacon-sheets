@@ -7,6 +7,18 @@ const context = (remaining: number, maximum = 4): DamageRollContext => ({ kind: 
 const outcome = (remaining: number, values: number[], maximum = 4) => resolveDamageRoll(context(remaining, maximum), diceBreakdown(`${values.length}d6`, [{ sides: 6, dice: values.length, results: values }]), values.reduce((a, b) => a + b, 0))!;
 
 describe('damage rules and rolls', () => {
+  it('resolves Custom Paint Job on a single unmodified 6 in preview and chat', () => {
+    const request = { actor: 'Mech', title: 'Custom Paint Job', expression: '1d6', whisper: false, damageContext: { kind: 'paint' as const } };
+    for (const face of [1, 5, 6]) {
+      const result = previewRoll(request, () => (face - 0.5) / 6);
+      const title = face === 6 ? 'Scratched Paint' : 'No Effect';
+      expect(result.outcome).toMatchObject({ value: face, title });
+      const html = renderRollCard(request, face, result.dice);
+      expect(html).toContain(title);
+      expect(html).toContain('Once per Full Repair');
+    }
+    expect(renderRollCard(request, 6)).toContain('Outcome unavailable');
+  });
   it('rolls total missing Structure and exposes the count even when no roll is allowed', () => {
     for (let current = 0; current <= 4; current++) {
       const check = structureCheck({ current, max: 4 });

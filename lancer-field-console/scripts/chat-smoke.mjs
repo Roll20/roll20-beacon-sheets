@@ -36,12 +36,20 @@ try {
     { title: 'Rifle attack', expression: '1d20+2', total: 20, rolls: [group(20, [18])], attackContext },
     { title: 'Rifle critical damage', expression: '4d6kh2+4', total: 15, rolls: [group(6, [6, 5, 2, 3])], weaponDamage: { mode: 'auto', critical: true, attack: { id: 1, ordinal: 1, total: 20, critical: true } } },
     { title: 'Rifle normal damage', expression: '2d6+4', total: 12, rolls: [group(6, [5, 3])], weaponDamage: { mode: 'normal', critical: false, attack: { id: 1, ordinal: 1, total: 20, critical: true } } },
+    { title: 'Duelist // Deflect', expression: '3d6', total: 10, rolls: [group(6, [2, 5, 3])], damageContext: { kind: 'deflect', dice: 3 } },
+    { title: 'Duelist // Deflect', expression: '2d6', total: 8, rolls: [group(6, [4, 4])], damageContext: { kind: 'deflect', dice: 2 } },
+    { title: 'Assault Rifle · Kinetic', expression: '1d6', total: 1, rolls: [group(6, [1])], weaponDamage: { mode: 'auto', critical: false, reliable: { minimum: 2, damageType: 'Kinetic', multipleParts: false } } },
   ];
   const cards = ['dark', 'light'].flatMap(theme => cases.map(c => renderRollCard({ ...c, actor: 'WAYFARER', callsign: 'KESTREL', whisper: false, theme }, c.total, diceBreakdown(c.expression, c.rolls))));
   await page.evaluate(cards => { document.getElementById('app').innerHTML = `<main id="chat-fixtures">${cards.map(card => `<section class="chat-fixture">${card}</section>`).join('')}</main>`; }, cards);
   await page.evaluate(() => document.fonts.ready);
   const allCards = page.locator('.lancer-roll');
   await expect(allCards).toHaveCount(cases.length * 2);
+  for (const i of [cases.length - 1, 2 * cases.length - 1]) {
+    await expect(allCards.nth(i).locator('.lancer-roll-result')).toHaveText('2Damage');
+    await expect(allCards.nth(i).locator('.lancer-die-value')).toHaveText('1');
+    await expect(allCards.nth(i)).toContainText('Reliable 2 · Increased damage from 1 to 2.');
+  }
   const first = allCards.first();
   await expect(first.locator('.lancer-die-value')).toHaveText(['14', '2', '5']);
   await expect(first.locator('.lancer-die--discarded')).toHaveAttribute('aria-label', 'd6: 2, discarded');
@@ -63,6 +71,9 @@ try {
   await expect(allCards.nth(14)).toContainText('Critical if hit');
   await expect(allCards.nth(15)).toContainText('Critical damage · automatic · Attack 1: 20');
   await expect(allCards.nth(16)).toContainText('Normal damage · manual override · Attack 1: 20');
+  await expect(allCards.nth(17)).toContainText('Success — Resistance');
+  await expect(allCards.nth(17).locator('.lancer-roll-result')).toHaveText('5Highest die · 5+');
+  await expect(allCards.nth(18)).toContainText('Failed — No Resistance');
   for (let i = 0; i < cards.length; i++) {
     expect(await allCards.nth(i).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     const visible = await allCards.nth(i).locator('.lancer-die-value').all();
@@ -82,6 +93,8 @@ try {
   }
   await mkdir('artifacts', { recursive: true });
   await first.screenshot({ path: 'artifacts/chat-dice-dark.png' });
+  await allCards.nth(cases.length - 1).screenshot({ path: 'artifacts/chat-reliable-dark.png' });
+  await allCards.nth(17).screenshot({ path: 'artifacts/chat-deflect-dark.png' });
   await allCards.nth(cases.length + 1).screenshot({ path: 'artifacts/chat-dice-light.png' });
   await allCards.nth(7).screenshot({ path: 'artifacts/chat-structure-dark.png' });
   await allCards.nth(cases.length + 7).screenshot({ path: 'artifacts/chat-structure-light.png' });

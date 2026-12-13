@@ -26,6 +26,8 @@ export interface Actor {
   mounts?: WeaponMount[];
 }
 export interface SheetDocument {
+  blademasterDice?: number;
+  unstoppableUsed?: boolean;
   combatActions?: CombatTracker;
   ruleItems?: Record<string, ItemState>;
   schemaVersion: 1; sourceId: string; importedAt: string; name: string; callsign: string;

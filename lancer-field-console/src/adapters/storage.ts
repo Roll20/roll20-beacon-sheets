@@ -1,4 +1,5 @@
 import { normalizeCombat } from '../domain/combat';
+import { normalizeDuelist } from '../domain/duelist';
 import { clone, record, type SheetDocument } from '../domain/types';
 import { parseJSON } from '../domain/packs';
 
@@ -11,6 +12,7 @@ export function decodeDocument(value: unknown): SheetDocument | null {
     for (const r of Object.values(d.state[a.id].resources) as any[]) if (!Number.isFinite(r.current) || (r.max !== undefined && !Number.isFinite(r.max))) throw new Error('Saved sheet has invalid resource values.');
   }
   const result = clone(d);
+  normalizeDuelist(result);
   if (result.combatActions !== undefined) result.combatActions = normalizeCombat(result.combatActions);
   return result;
 }
