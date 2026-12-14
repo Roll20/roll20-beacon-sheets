@@ -14,6 +14,7 @@ export interface Equipment {
   tagDetails?: RulesBadge[];
 }
 export interface Resource { current: number; max?: number }
+export type Meltdown = { kind: 'preventable'; turns: number } | { kind: 'irreversible' };
 export interface ItemState { uses: number; loaded: boolean; destroyed: boolean; frequencyUses?: Record<string, number> }
 export interface PortraitCrop { source: string; zoom: number; x: number; y: number; fit?: boolean }
 export interface WeaponMount { id: string; label: string; equipmentKeys: string[] }
@@ -35,7 +36,7 @@ export interface SheetDocument {
   details: { name: string; value: string; description?: string }[];
   triggers: { name: string; bonus: number; description: string }[];
   rules: Equipment[]; packs: { name: string; version: string }[]; warnings: string[];
-  state: Record<string, { resources: Record<string, Resource>; items: Record<string, ItemState>; conditions: string[]; notes: string; portraitCrop?: PortraitCrop }>;
+  state: Record<string, { resources: Record<string, Resource>; items: Record<string, ItemState>; conditions: string[]; notes: string; portraitCrop?: PortraitCrop; meltdown?: Meltdown }>;
 }
 export interface ImportOptions { mechIndex: number; loadoutIndex: number; choices: Record<string, string> }
 export interface ImportResult { document?: SheetDocument; issues: Issue[] }

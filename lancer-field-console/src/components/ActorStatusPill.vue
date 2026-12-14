@@ -2,9 +2,9 @@
 import { computed } from 'vue';
 import RulesBadge from './RulesBadge.vue';
 import { actorStatus } from '../domain/status';
-import type { Kind, Resource } from '../domain/types';
-const props = defineProps<{ kind: Kind; resources: Record<string, Resource>; conditions: string[] }>();
-const status = computed(() => actorStatus(props.kind, props.resources, props.conditions));
+import type { Kind, Meltdown, Resource } from '../domain/types';
+const props = defineProps<{ kind: Kind; resources: Record<string, Resource>; conditions: string[]; meltdown?: Meltdown }>();
+const status = computed(() => actorStatus(props.kind, props.resources, props.conditions, props.meltdown));
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const badge = computed(() => ({ id: 'actor-status', label: status.value.label, description: status.value.details.map(line => `<p>${escape(line)}</p>`).join('') }));
 </script>

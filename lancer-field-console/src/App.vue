@@ -5,6 +5,7 @@ import DuelistPanel from './components/DuelistPanel.vue';
 import { duelistRank, learnedDuelist, validPool } from './domain/duelist';
 import ManufacturerMark from './components/ManufacturerMark.vue';
 import ActorStatusPill from './components/ActorStatusPill.vue';
+import { heatLevel, normalizeMeltdown, supportsMeltdown } from './domain/status';
 import EquipmentLoadout from './components/EquipmentLoadout.vue';
 import { damageOptions } from './domain/equipment';
 import CombatConsole from './components/CombatConsole.vue';
@@ -15,7 +16,7 @@ import { criticalControlsKey } from './components/criticalControls';
 import ConditionButton from './components/ConditionButton.vue';
 import { conditionOptions } from './domain/conditionRules';
 import { effectiveConditions, steadyAimActive, steadyAimAccuracy, type CombatTracker } from './domain/combat';
-import type { EquipmentAction } from './domain/types';
+import type { EquipmentAction, Meltdown } from './domain/types';
 import CollapsibleSection from './components/CollapsibleSection.vue';
 import type { SectionScope } from './components/sectionPreferences';
 import PortraitEditor from './components/PortraitEditor.vue';
@@ -49,6 +50,8 @@ const actor = computed(() => document.value?.actors.find(a => a.id === actorId.v
 const manufacturer = computed(() => (actor.value?.kind === 'pilot' ? document.value?.actors.find(a => a.kind === 'mech') : actor.value)?.manufacturer);
 const sectionScope = computed<SectionScope>(() => [document.value?.sourceId || '', actor.value?.id || '', view.value]);
 const combat = computed(() => actor.value ? document.value?.state[actor.value.id] : undefined);
+const heat = computed(() => heatLevel(combat.value?.resources.heat));
+const heatLabels = { normal: 'CAPACITY', 'danger-zone': 'DANGER ZONE', 'at-cap': 'AT CAP', overheating: 'OVERHEATING' };
 const conditions = computed(() => actor.value && combat.value ? effectiveConditions(combat.value.conditions, document.value?.combatActions, actor.value) : []);
 const aiming = computed(() => !!actor.value && steadyAimActive(document.value?.combatActions, actor.value));
 const attackHistory = reactive(new LocalAttackHistory());
@@ -64,7 +67,23 @@ const warnings = computed(() => preview.value?.issues.filter(i => i.severity ===
 const replacing = computed(() => document.value && preview.value?.document && document.value.sourceId !== preview.value.document.sourceId);
 const canImport = computed(() => editable.value && !!preview.value?.document && (!warnings.value.length || acknowledge.value) && (!replacing.value || replace.value));
 const statLabels: Record<string, string> = { hp: 'HP', heat: 'Heat', heatcap: 'Heat cap', structure: 'Structure', stress: 'Stress', repairCapacity: 'Repairs', corePower: 'Core power', overcharge: 'Overcharge', overshield: 'Overshield', burn: 'Burn', armor: 'Armor', evasion: 'Evasion', edef: 'E-defense', speed: 'Speed', sensorRange: 'Sensors', saveTarget: 'Save target', attackBonus: 'Attack', techAttack: 'Tech attack', hull: 'Hull', agi: 'Agility', sys: 'Systems', eng: 'Engineering', sp: 'System points', size: 'Size', grit: 'Grit' };
-const statList = computed(() => actor.value ? ['hp', 'heatcap', 'armor', 'evasion', 'edef', 'speed', 'sensorRange', 'saveTarget', 'size', 'sp'].filter(k => actor.value!.stats[k] !== undefined) : []);
+const statList = computed(() => {
+  const active = actor.value, resources = combat.value?.resources;
+  if (!active || !resources) return [];
+  const cells: { key: string; value?: number; max?: number }[] = [];
+  const { hp, heat } = resources;
+  if (hp || active.stats.hp !== undefined) {
+    cells.push({ key: 'hp', value: hp?.current, max: hp?.max ?? active.stats.hp });
+  }
+  const cap = heat?.max ?? active.stats.heatcap;
+  if (active.kind !== 'pilot' && cap > 0) {
+    cells.push({ key: 'heat', value: heat?.current, max: cap });
+  }
+  for (const key of ['armor', 'evasion', 'edef', 'speed', 'sensorRange', 'saveTarget', 'size', 'sp']) {
+    if (active.stats[key] !== undefined) cells.push({ key, value: active.stats[key] });
+  }
+  return cells;
+});
 function load(value: SheetDocument | null) { document.value = value; actorId.value = value?.actors.at(-1)?.id || ''; }
 function report(e: unknown) { error.value = e instanceof Error ? e.message : String(e); }
 watch(importOpen, async open => { if (open) { await nextTick(); window.document.querySelector<HTMLButtonElement>('.import-modal header button')?.focus(); } });
@@ -140,6 +159,19 @@ function resource(key: string, value: number) {
   if (!combat.value || !editable.value || !Number.isFinite(value)) return;
   combat.value.resources[key].current = Math.max(0, Math.trunc(value)); save();
 }
+function updateMeltdown(value?: Meltdown) {
+  const state = combat.value;
+  if (!state || !actor.value || !editable.value || rolling.value || !supportsMeltdown(actor.value.kind, state.resources)) return;
+  if (value) {
+    const next = normalizeMeltdown(value);
+    if (!next || (next.kind === 'preventable' && !state.resources.stress?.current)) return;
+    state.meltdown = next;
+  } else delete state.meltdown;
+  save();
+}
+async function rollCountdown() {
+  if (gm.value) return roll('Meltdown Countdown', '1d6');
+}
 function savePortrait(crop: PortraitCrop) {
   if (!actor.value || !combat.value || !editable.value || crop.source !== actor.value.portrait) return;
   combat.value.portraitCrop = normalizePortraitCrop(crop, actor.value.portrait); save();
@@ -173,9 +205,13 @@ async function roll(title: string, expression: string, damageContext?: OutcomeCo
 async function damageCheck(context: DamageRollContext) {
   if (!actor.value) return;
   try {
-    const title = { structure: 'Structure Damage', trauma: 'System Trauma', hull: 'Direct Hit · Hull Check', survival: 'Pilot Survival' }[context.kind];
+    const title = {
+      structure: 'Structure Damage', trauma: 'System Trauma', hull: 'Direct Hit · Hull Check', survival: 'Pilot Survival',
+      overheat: 'Overheating Check', engineering: context.kind === 'engineering' && context.retry ? 'Meltdown · Engineering Retry' : 'Meltdown · Engineering Check',
+    }[context.kind];
     if (context.kind === 'hull') return await check(title, number(actor.value.stats.hull), [], context);
-    return await roll(title, `${context.kind === 'structure' ? context.dice : 1}d6`, context);
+    if (context.kind === 'engineering') return await check(title, number(actor.value.stats.eng), [], context);
+    return await roll(title, `${'dice' in context ? context.dice : 1}d6`, context);
   } catch (e) { report(e); }
 }
 async function check(title: string, bonus: number, sources: AccuracySource[] = [], damageContext?: DamageRollContext, attackContext?: AttackContext) {
@@ -239,7 +275,10 @@ function correctStat(key: string, event: Event) {
   const value = Number((event.target as HTMLInputElement).value); if (!Number.isFinite(value)) return;
   actor.value.stats[key] = value; actor.value.statSource = 'Manual corrections to imported statistics';
   const resourceKey = key === 'heatcap' ? 'heat' : key;
-  if (combat.value?.resources[resourceKey]) combat.value.resources[resourceKey].max = value;
+  if (combat.value?.resources[resourceKey]) {
+    combat.value.resources[resourceKey].max = value;
+    if (!supportsMeltdown(actor.value.kind, combat.value.resources)) delete combat.value.meltdown;
+  }
   save();
 }
 </script>
@@ -271,11 +310,16 @@ function correctStat(key: string, event: Event) {
       </aside>
 
       <section v-if="actor && combat" class="main-panel">
-        <div class="sheet-heading"><div><div class="overline">{{ actor.kind.toUpperCase() }} / {{ actor.subtitle }}</div><h2>{{ actor.name }}</h2></div><ActorStatusPill :kind="actor.kind" :resources="combat.resources" :conditions="conditions" /></div>
+        <div class="sheet-heading"><div><div class="overline">{{ actor.kind.toUpperCase() }} / {{ actor.subtitle }}</div><h2>{{ actor.name }}</h2></div><ActorStatusPill :kind="actor.kind" :resources="combat.resources" :conditions="conditions" :meltdown="combat.meltdown" /></div>
         <div class="tabs"><button v-for="tab in ['Character', 'Combat', 'Import details']" :key="tab" :class="{ active: view === tab }" @click="view = tab">{{ tab }}</button><span class="save-state" role="status">{{ saveStatus }} <button v-if="saveStatus.includes('failed')" @click="save">Retry</button></span></div>
 
         <template v-if="view !== 'Import details'">
-          <section class="stats-grid" aria-label="Statistics"><div v-for="key in statList" :key="key" class="stat-cell"><span>{{ statLabels[key] || key }}</span><strong>{{ actor.stats[key] }}</strong></div></section>
+          <section class="stats-grid" aria-label="Statistics">
+            <div v-for="stat in statList" :key="stat.key" class="stat-cell" :class="{ 'stat-resource': stat.max !== undefined }">
+              <span>{{ statLabels[stat.key] }}</span>
+              <strong :class="{ compact: stat.max !== undefined && Math.max(stat.value ?? 0, stat.max) >= 100 }">{{ stat.value ?? '—' }}<small v-if="stat.max !== undefined">/{{ stat.max }}</small></strong>
+            </div>
+          </section>
           <div class="roll-controls"><label>Accuracy <input v-model.number="accuracy" type="number" min="0" max="20"></label><label>Difficulty <input v-model.number="difficulty" type="number" min="0" max="20"></label><label>Modifier <input v-model.number="modifier" type="number" min="-100" max="100"></label><label><input v-model="overkill" type="checkbox"> Overkill</label><label v-if="document.kind === 'npc' || gm"><input v-model="whisper" type="checkbox"> Whisper GM</label></div>
           <p class="control-hint">Guided actions track action costs. Apply damage and situational effects manually.</p>
 
@@ -283,9 +327,21 @@ function correctStat(key: string, event: Event) {
 
           <div v-if="view === 'Combat'" class="combat-panel">
             <CollapsibleSection :scope="sectionScope" section-id="combat-state" title="COMBAT STATE" meta="MANUAL TRACKING">
-            <div class="resource-grid"><div v-for="(r, key) in combat.resources" :key="key" class="resource" :class="{ danger: (key === 'heat' && r.current >= (r.max || Infinity)) || (key === 'hp' && r.current === 0) }"><label :for="`res-${key}`">{{ statLabels[key] || key }}</label><div class="resource-input"><button :disabled="!editable" :aria-label="`Decrease ${statLabels[key] || key}`" @click="resource(key, r.current - 1)">−</button><input :id="`res-${key}`" type="number" min="0" :value="r.current" :disabled="!editable" @change="resource(key, Number(($event.target as HTMLInputElement).value))"><button :disabled="!editable" :aria-label="`Increase ${statLabels[key] || key}`" @click="resource(key, r.current + 1)">+</button></div><span v-if="r.max !== undefined">/ {{ r.max }} {{ key === 'heat' ? 'CAPACITY' : 'MAX' }}</span><span v-else>TRACKED</span></div></div>
+            <div class="resource-grid">
+              <div v-for="(r, key) in combat.resources" :key="key" class="resource" :class="key === 'heat' ? heat : { danger: key === 'hp' && r.current === 0 }">
+                <label :for="`res-${key}`">{{ statLabels[key] || key }}</label>
+                <div class="resource-input">
+                  <button :disabled="!editable" :aria-label="`Decrease ${statLabels[key] || key}`" @click="resource(key, r.current - 1)">−</button>
+                  <input :id="`res-${key}`" type="number" min="0" :value="r.current" :disabled="!editable" @change="resource(key, Number(($event.target as HTMLInputElement).value))">
+                  <button :disabled="!editable" :aria-label="`Increase ${statLabels[key] || key}`" @click="resource(key, r.current + 1)">+</button>
+                </div>
+                <span v-if="r.max !== undefined">/ {{ r.max }} {{ key === 'heat' ? heatLabels[heat] : 'MAX' }}</span><span v-else>TRACKED</span>
+              </div>
+            </div>
             </CollapsibleSection>
-            <DamageConsole :key="`${document.sourceId}:${actor.id}`" :scope="sectionScope" :actor="actor" :resources="combat.resources" :editable="editable" :busy="rolling" :roll-check="damageCheck" />
+            <DamageConsole :key="`${document.sourceId}:${actor.id}:${document.importedAt}`" :scope="sectionScope" :actor="actor" :resources="combat.resources"
+              :editable="editable" :busy="rolling" :roll-check="damageCheck" :meltdown="combat.meltdown" :roll-countdown="gm ? rollCountdown : undefined"
+              @meltdown="updateMeltdown" />
             <CollapsibleSection :scope="sectionScope" section-id="conditions" title="CONDITIONS &amp; STATUS"><div class="conditions"><ConditionButton v-for="c in [...new Set([...conditionOptions, ...combat.conditions])]" :key="c" :name="c" :applied="combat.conditions.includes(c)" :automatic-source="aiming && c === 'Immobilized' ? 'Steady Aim' : undefined" :editable="editable" @toggle="condition(c)" /></div><form class="custom-condition" @submit.prevent="condition(newCondition)"><input v-model="newCondition" aria-label="Custom condition" placeholder="Add a custom condition" maxlength="80"><button :disabled="!editable || !newCondition.trim()">Add</button></form>
             </CollapsibleSection>
           </div>

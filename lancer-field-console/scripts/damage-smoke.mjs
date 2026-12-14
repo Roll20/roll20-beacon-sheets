@@ -83,12 +83,13 @@ try {
   await expect(result).toContainText('Destroy a System');
   await expect(result).toContainText('2/4 Structure after loss');
   expect(await saved()).toBe(before);
+  await section.getByText('STRUCTURE DAMAGE RULES', { exact: true }).click();
   await section.getByText('Full rules & equipment exceptions', { exact: true }).click();
   await expect(section).toContainText('If neither has an eligible choice');
   await expect(section).toContainText('9/12 HP');
   await section.getByText('Full rules & equipment exceptions', { exact: true }).click();
   // Info icon can be read without rolling, including delayed keyboard access.
-  await section.getByRole('button', { name: 'Structure damage rules', exact: true }).focus();
+  await section.getByRole('button', { name: 'Damage and overheating rules', exact: true }).focus();
   await expect(page.getByRole('tooltip')).toBeVisible({ timeout: 2500 });
   await page.keyboard.press('Escape');
   await section.locator('.section-toggle').focus(); await page.keyboard.press('Space');
@@ -152,11 +153,27 @@ try {
     const { default: DamageConsole } = await import('/src/components/DamageConsole.vue');
     const root = document.createElement('div'); root.id = 'readonly-damage'; document.querySelector('.console-shell').append(root);
     const actor = doc.actors[0];
-    createApp({ render: () => h(DamageConsole, { actor, resources: doc.state[actor.id].resources, scope: ['readonly', actor.id, 'Combat'], editable: false, busy: false, rollCheck: async () => { window.unexpectedDamageRoll = true; } }) }).mount(root);
+    const resources = { ...doc.state[actor.id].resources, stress: { current: 2, max: 3 } };
+    createApp({ render: () => h(DamageConsole, {
+      actor, resources, scope: ['readonly', actor.id, 'Combat'], editable: false, busy: false,
+      meltdown: { kind: 'preventable', turns: 2 }, onMeltdown: () => { window.unexpectedTrackerEdit = true; },
+      rollCheck: async () => { window.unexpectedDamageRoll = true; },
+    }) }).mount(root);
   }, npc);
   const readonly = page.locator('#readonly-damage');
   await expect(readonly.getByRole('button', { name: 'Roll Structure · 1d6' })).toBeDisabled();
-  await readonly.getByRole('button', { name: 'Structure damage rules', exact: true }).click();
+  await expect(readonly.getByRole('button', { name: 'Roll Overheat · 1d6' })).toBeDisabled();
+  await readonly.getByText('OVERHEATING RULES', { exact: true }).click();
+  await expect(readonly.getByText('Danger Zone', { exact: true })).toBeVisible();
+  const tracker = readonly.getByRole('region', { name: 'Reactor meltdown' });
+  await expect(tracker.getByLabel('Meltdown turns remaining')).toHaveText('2');
+  await expect(tracker.getByRole('button')).toHaveCount(4);
+  for (const control of await tracker.getByRole('button').all()) {
+    await expect(control).toBeDisabled();
+    await control.dispatchEvent('click');
+  }
+  expect(await page.evaluate(() => window.unexpectedTrackerEdit)).toBeUndefined();
+  await readonly.getByRole('button', { name: 'Damage and overheating rules', exact: true }).click();
   await expect(page.getByRole('tooltip')).toBeVisible();
   expect(await page.evaluate(() => window.unexpectedDamageRoll)).toBeUndefined();
   expect(errors).toEqual([]);

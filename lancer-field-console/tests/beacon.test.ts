@@ -13,6 +13,34 @@ import { connectBeacon } from '../src/adapters/beacon';
 const doc = () => importCharacter(readCharacter(JSON.stringify(pilotExample)), [], { mechIndex: 0, loadoutIndex: 0, choices: {} }).document!;
 describe('Beacon boundary (mock host, not live Roll20)', () => {
   beforeEach(() => vi.clearAllMocks());
+  it('syncs only manually saved meltdown state between GM and player and preserves it on token edits', async () => {
+    const onLoad = vi.fn(), onGM = vi.fn();
+    const player = await connectBeacon({ load: onLoad, permissions: vi.fn(), error: vi.fn() });
+    const playerRelay = harness.config;
+    const gm = await connectBeacon({ load: onGM, permissions: vi.fn(), error: vi.fn() });
+    const gmRelay = harness.config;
+    gmRelay.handlers.onSettingsChange({ settings: { gm: true, owned: false } });
+    const relay = (target: typeof harness.config) => target.handlers.onChange(harness.dispatch.update.mock.lastCall![0]);
+    const sheet = doc(), id = sheet.actors[1].id;
+    sheet.state[id].resources.stress.current = 2;
+    sheet.state[id].meltdown = { kind: 'preventable', turns: 3 };
+    await gm.save(sheet);
+    relay(playerRelay);
+    const received = onLoad.mock.lastCall![0];
+    expect(received.state[id].meltdown).toEqual(sheet.state[id].meltdown);
+    received.state[id].meltdown.turns = 2;
+    await player.save(received);
+    relay(gmRelay);
+    expect(onGM.mock.lastCall![0].state[id].meltdown.turns).toBe(2);
+    await playerRelay.computed.heat.set({ character: harness.dispatch.update.mock.lastCall![0].character, dispatch: harness.dispatch }, '+2');
+    relay(gmRelay);
+    expect(onGM.mock.lastCall![0].state[id].meltdown.turns).toBe(2);
+    delete received.state[id].meltdown;
+    await player.save(received);
+    relay(gmRelay);
+    expect(onGM.mock.lastCall![0].state[id].meltdown).toBeUndefined();
+    expect(harness.dispatch.roll).not.toHaveBeenCalled();
+  });
   it.each([false, true])('posts Reliable damage under the original roll ID with the real die (whisper %s)', async whisper => {
     const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
     const rifle = doc().actors[1].equipment.find(i => i.data.type === 'Rifle')!;
@@ -128,6 +156,42 @@ describe('Beacon boundary (mock host, not live Roll20)', () => {
     harness.dispatch.roll.mockResolvedValue({ messageId: 'missing-faces', results: { result: { results: { result: 17 } } } });
     expect((await adapter.roll(request)).detail).toContain('Individual dice unavailable');
     expect(harness.dispatch.post.mock.lastCall![0].content).toContain('<strong>17</strong>');
+  });
+  it.each([false, true])('posts Overheating and the requested Engineering roll once each without updating the tracker (whisper %s)', async whisper => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    const request = { actor: 'Mech', whisper };
+    const stress = { remaining: 2, maximum: 4 };
+    harness.dispatch.roll.mockResolvedValueOnce({ messageId: 'heat', results: { result: { results: { result: 5, rolls: [{ sides: 6, dice: 2, results: [4, 1] }] } } } });
+    const heat = await adapter.roll({ ...request, title: 'Overheating Check', expression: '2d6', damageContext: { kind: 'overheat', ...stress, dice: 2 } });
+    expect(heat.outcome).toMatchObject({ value: 1, lowest: 1, followUp: 'engineering' });
+    const posted = harness.dispatch.post.mock.lastCall![0];
+    expect(posted.messageId).toBe('heat');
+    expect(posted.options).toEqual(whisper ? { whisper: 'gm' } : {});
+    expect(posted.content).toContain('2/4 Stress after loss');
+    expect(posted.content).toContain('d6: 4');
+    expect(posted.content).toContain('d6: 1, lowest');
+    expect(posted.content).toContain('<strong>1</strong><span>Lowest die</span>');
+    expect(posted.content).not.toContain('<strong>5</strong>');
+    expect(harness.dispatch.roll).toHaveBeenCalledExactlyOnceWith({ rolls: { result: '2d6' } });
+    harness.dispatch.roll.mockResolvedValueOnce({ messageId: 'engineering', results: { result: { results: { result: 9, rolls: [{ sides: 20, dice: 1, results: [10] }, { sides: 6, dice: 1, results: [3] }] } } } });
+    const engineering = await adapter.roll({ ...request, title: 'Engineering Check', ...sourcedCheck(2, [], 1), damageContext: { kind: 'engineering', ...stress } });
+    expect(engineering.outcome).toMatchObject({ value: 9, meltdown: 'preventable' });
+    expect(harness.dispatch.roll).toHaveBeenLastCalledWith({ rolls: { result: '1d20+2-1d6kh1' } });
+    expect(harness.dispatch.post.mock.lastCall![0]).toMatchObject({ messageId: 'engineering', options: whisper ? { whisper: 'gm' } : {}, content: expect.stringContaining('Engineering Check Failed') });
+    expect(harness.dispatch.roll).toHaveBeenCalledTimes(2);
+    expect(harness.dispatch.post).toHaveBeenCalledTimes(2);
+    expect(harness.dispatch.update).not.toHaveBeenCalled();
+  });
+  it('never guesses multiple ones or starts a countdown if Roll20 reports only the sum', async () => {
+    const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });
+    harness.dispatch.roll.mockResolvedValueOnce({ messageId: 'missing-heat', results: { result: { results: { result: 2 } } } });
+    const result = await adapter.roll({ actor: 'Mech', title: 'Overheating Check', expression: '2d6', whisper: false, damageContext: { kind: 'overheat', remaining: 2, maximum: 4, dice: 2 } });
+    expect(result.outcome?.title).toBe('Outcome unavailable');
+    expect(result.outcome?.meltdown).toBeUndefined();
+    expect(harness.dispatch.post.mock.lastCall![0].content).not.toContain('Meltdown');
+    expect(harness.dispatch.roll).toHaveBeenCalledTimes(1);
+    expect(harness.dispatch.post).toHaveBeenCalledTimes(1);
+    expect(harness.dispatch.update).not.toHaveBeenCalled();
   });
   it('posts one interpreted Structure result under the original 3D dice ID without changing resources', async () => {
     const adapter = await connectBeacon({ load: vi.fn(), permissions: vi.fn(), error: vi.fn() });

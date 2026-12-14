@@ -19,20 +19,58 @@ try {
     await page.reload({ waitUntil: 'networkidle' });
   }
   const pill = page.locator('.status-pill');
+  const stats = page.locator('.stats-grid');
+  const stat = label => stats.locator('.stat-cell').filter({ has: page.locator('span', { hasText: label }) }).locator('strong');
+  const hp = stat(/^HP$/i), heat = stat(/^Heat$/i);
+  async function checkStats(expectedHP, expectedHeat) {
+    await expect(stats.locator('input, button, select, textarea, [contenteditable]')).toHaveCount(0);
+    await expect(hp).toHaveText(expectedHP);
+    if (expectedHeat) await expect(heat).toHaveText(expectedHeat);
+    else await expect(stats.locator('.stat-cell > span').filter({ hasText: /heat/i })).toHaveCount(0);
+  }
   await load(original);
   await expect(pill).toContainText('Operational');
+  await checkStats(/^14\s*\/\s*14$/, /^0\s*\/\s*6$/);
   await page.getByRole('button', { name: 'Combat', exact: true }).click();
   async function resource(key, value) { await page.locator(`#res-${key}`).fill(String(value)); await page.locator(`#res-${key}`).blur(); }
+  await resource('hp', 12); await resource('heat', 7);
+  await checkStats(/^12\s*\/\s*14$/, /^7\s*\/\s*6$/);
+  await page.getByRole('button', { name: 'Character', exact: true }).click();
+  await checkStats(/^12\s*\/\s*14$/, /^7\s*\/\s*6$/);
+  await mkdir('artifacts', { recursive: true });
+  await stats.screenshot({ path: 'artifacts/header-stats-dark.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stats.screenshot({ path: 'artifacts/header-stats-mobile.png' });
+  expect(await stats.locator('.stat-cell').evaluateAll(cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth))).toBe(true);
+  await page.getByRole('button', { name: 'Import details', exact: true }).click();
+  await page.getByText('Correct statistics manually', { exact: true }).click();
+  const maxHP = page.locator('.correction-grid').getByLabel('HP', { exact: true });
+  await maxHP.fill('128'); await maxHP.blur();
+  await page.getByRole('button', { name: 'Combat', exact: true }).click();
+  await resource('hp', 108);
+  await checkStats(/^108\s*\/\s*128$/, /^7\s*\/\s*6$/);
+  expect(await stats.locator('.stat-resource').evaluateAll(cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth))).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 960 });
+  await load(original);
+  await page.getByRole('button', { name: 'Combat', exact: true }).click();
   await resource('structure', 3); await expect(pill).toContainText('Damaged');
   await resource('structure', 1); await expect(pill).toContainText('Structure critical');
   await resource('structure', 0); await expect(pill).toContainText('Destroyed');
   await resource('structure', 4); await resource('stress', 0); await expect(pill).toContainText('Meltdown pending');
   await resource('stress', 4); await resource('hp', 0); await expect(pill).toContainText('Structure damage');
+  await checkStats(/^0\s*\/\s*14$/, /^0\s*\/\s*6$/);
   await resource('hp', original.state[mech.id].resources.hp.max); await expect(pill).toContainText('Operational');
   await page.getByRole('button', { name: 'Stunned', exact: true }).click(); await expect(pill).toContainText('Stunned');
   await page.reload({ waitUntil: 'networkidle' }); await expect(pill).toContainText('Stunned');
   await page.locator('.actor-nav button').first().click(); await expect(pill).toContainText('Operational');
-  await mkdir('artifacts', { recursive: true });
+  await checkStats(/^6\s*\/\s*6$/);
+  await page.getByRole('button', { name: 'Combat', exact: true }).click();
+  await resource('hp', 4);
+  await checkStats(/^4\s*\/\s*6$/);
+  await page.locator('.actor-nav button').last().click();
+  await checkStats(/^14\s*\/\s*14$/, /^0\s*\/\s*6$/);
+  await page.locator('.actor-nav button').first().click();
+  await checkStats(/^4\s*\/\s*6$/);
   const tones = [];
   for (const [conditions, label, tone] of [[[], 'Operational', 'good'], [['Impaired'], 'Impaired', 'warning'], [['Exposed'], 'Exposed', 'danger'], [['Shut Down'], 'Shut down', 'inactive'], [['Invisible'], 'Invisible', 'info']]) {
     const doc = structuredClone(original); doc.state[mech.id].conditions = conditions;
@@ -60,8 +98,13 @@ try {
   expect(new Set(tones).size).toBe(5);
   const npc = importCharacter(npcExample.data, [], options).document;
   await load(npc); await expect(pill).toContainText('Operational');
+  await checkStats(/^20\s*\/\s*20$/, /^0\s*\/\s*8$/);
   npc.state[npc.actors[0].id].resources.hp.current = 0;
   await load(npc); await expect(pill).toContainText('Destroyed');
+  await checkStats(/^0\s*\/\s*20$/, /^0\s*\/\s*8$/);
+  npc.state[npc.actors[0].id].resources.heat.max = 0;
+  await load(npc);
+  await checkStats(/^0\s*\/\s*20$/);
   const aim = structuredClone(original); aim.combatActions = { version: 1, steadyAim: { [mech.id]: { entryId: 1 } } };
   await load(aim); await expect(pill).toContainText('Immobilized');
   const unsafe = structuredClone(original); unsafe.state[mech.id].conditions = ['<img src=x onerror=alert(1)>'];

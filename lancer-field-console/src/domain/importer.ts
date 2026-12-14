@@ -1,4 +1,5 @@
 import { normalizeCombat } from './combat';
+import { normalizeMeltdown, supportsMeltdown } from './status';
 import { learnedDuelist, importedDice, normalizeDuelist } from './duelist';
 import { canonical, parseJSON } from './packs';
 import { calculateStats, combatData, numericStats } from './stats';
@@ -253,6 +254,7 @@ export function reimport(next: SheetDocument, previous: SheetDocument | null, re
     const old = previous.state[actor.id];
     const state = result.state[actor.id];
     if (!old) continue;
+    if (supportsMeltdown(actor.kind, state.resources)) state.meltdown = normalizeMeltdown(old.meltdown);
     if (old.portraitCrop?.source === actor.portrait) state.portraitCrop = clone(old.portraitCrop);
     for (const [key, resource] of Object.entries(state.resources)) if (old.resources[key]) resource.current = old.resources[key].current;
     for (const key of Object.keys(state.items)) if (old.items[key]) state.items[key] = clone(old.items[key]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actorStatus } from '../src/domain/status';
+import { actorStatus, heatLevel } from '../src/domain/status';
 import { effectiveConditions, freshCombat } from '../src/domain/combat';
 import { importCharacter } from '../src/domain/importer';
 import { pilotExample } from '../src/data/examples';
@@ -50,8 +50,36 @@ describe('tracked actor status', () => {
     expect(actorStatus('mech', r, []).label).toBe('Overheating');
     r.stress = { current: 1, max: 1 };
     expect(actorStatus('npc', r, []).details[0]).toContain('becomes Exposed');
+    r.stress.current = 0;
+    expect(actorStatus('npc', r, []).label).toBe('Overheating');
     r.heat = { current: 0, max: 0 };
     expect(actorStatus('npc', r, []).label).not.toBe('Danger Zone');
+    expect(actorStatus('npc', r, []).details.join(' ')).toContain('Energy damage');
+  });
+  it('uses the same inclusive Danger Zone and exclusive overheat thresholds as the Heat counter', () => {
+    expect([0, 2, 3, 4, 5, 6].map(current => heatLevel({ current, max: 5 })))
+      .toEqual(['normal', 'normal', 'danger-zone', 'danger-zone', 'at-cap', 'overheating']);
+    expect(heatLevel({ current: 3, max: 6 })).toBe('danger-zone');
+    expect(heatLevel({ current: 6, max: 6 })).toBe('at-cap');
+    expect(heatLevel(undefined)).toBe('normal');
+    expect(heatLevel({ current: 1, max: 0 })).toBe('normal');
+    expect(heatLevel({ current: 1 })).toBe('normal');
+  });
+  it('reflects tracked timing and respects independent status sources', () => {
+    const r = healthy(), timer = { kind: 'preventable' as const, turns: 3 };
+    const pending = actorStatus('mech', r, ['Shut Down'], timer);
+    expect(pending).toMatchObject({ label: 'Meltdown pending', tone: 'danger' });
+    expect(pending.details[0]).toContain('3 turns remaining');
+    expect(actorStatus('npc', r, [], { ...timer, turns: 1 }).details[0]).toContain('1 turn remaining');
+    expect(actorStatus('mech', r, [], { ...timer, turns: 0 }).label).toBe('Reactor meltdown');
+    expect(actorStatus('mech', r, [], { kind: 'irreversible' }).details[0]).toContain('Irreversible meltdown');
+    expect(actorStatus('mech', r, ['Destroyed'], timer).label).toBe('Destroyed');
+    expect(actorStatus('mech', r, ['Meltdown pending']).label).toBe('Meltdown pending');
+    expect(actorStatus('pilot', r, [], timer).label).toBe('Operational');
+    r.stress.current = 0;
+    expect(actorStatus('mech', r, [], timer).details[0]).toContain('0 Stress');
+    expect(actorStatus('mech', r, []).label).toBe('Meltdown pending');
+    expect(timer.turns).toBe(3);
   });
   it('includes automatic Immobilized from Steady Aim without altering tracked state', () => {
     const actor = importCharacter(pilotExample.data, [], { mechIndex: 0, loadoutIndex: 0, choices: {} }).document!.actors[1];

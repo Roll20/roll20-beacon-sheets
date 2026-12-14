@@ -38,6 +38,8 @@ try {
     { title: 'Rifle normal damage', expression: '2d6+4', total: 12, rolls: [group(6, [5, 3])], weaponDamage: { mode: 'normal', critical: false, attack: { id: 1, ordinal: 1, total: 20, critical: true } } },
     { title: 'Duelist // Deflect', expression: '3d6', total: 10, rolls: [group(6, [2, 5, 3])], damageContext: { kind: 'deflect', dice: 3 } },
     { title: 'Duelist // Deflect', expression: '2d6', total: 8, rolls: [group(6, [4, 4])], damageContext: { kind: 'deflect', dice: 2 } },
+    { title: 'Overheating Check', expression: '2d6', total: 5, rolls: [group(6, [4, 1])], damageContext: { kind: 'overheat', remaining: 2, maximum: 4, dice: 2 } },
+    { title: 'Meltdown · Engineering Check', expression: '1d20+2', total: 9, rolls: [group(20, [7])], damageContext: { kind: 'engineering', remaining: 2, maximum: 4 } },
     { title: 'Assault Rifle · Kinetic', expression: '1d6', total: 1, rolls: [group(6, [1])], weaponDamage: { mode: 'auto', critical: false, reliable: { minimum: 2, damageType: 'Kinetic', multipleParts: false } } },
   ];
   const cards = ['dark', 'light'].flatMap(theme => cases.map(c => renderRollCard({ ...c, actor: 'WAYFARER', callsign: 'KESTREL', whisper: false, theme }, c.total, diceBreakdown(c.expression, c.rolls))));
@@ -46,6 +48,10 @@ try {
   const allCards = page.locator('.lancer-roll');
   await expect(allCards).toHaveCount(cases.length * 2);
   for (const i of [cases.length - 1, 2 * cases.length - 1]) {
+    await expect(allCards.nth(i - 2).locator('.lancer-roll-result')).toHaveText('1Lowest die');
+    await expect(allCards.nth(i - 2).locator('.lancer-die--lowest')).toHaveAttribute('aria-label', 'd6: 1, lowest');
+    await expect(allCards.nth(i - 2)).toContainText('2/4 Stress after loss');
+    await expect(allCards.nth(i - 1)).toContainText('Engineering Check Failed');
     await expect(allCards.nth(i).locator('.lancer-roll-result')).toHaveText('2Damage');
     await expect(allCards.nth(i).locator('.lancer-die-value')).toHaveText('1');
     await expect(allCards.nth(i)).toContainText('Reliable 2 · Increased damage from 1 to 2.');
@@ -93,6 +99,8 @@ try {
   }
   await mkdir('artifacts', { recursive: true });
   await first.screenshot({ path: 'artifacts/chat-dice-dark.png' });
+  await allCards.nth(cases.length - 3).screenshot({ path: 'artifacts/chat-overheat-dark.png' });
+  await allCards.nth(2 * cases.length - 2).screenshot({ path: 'artifacts/chat-engineering-light.png' });
   await allCards.nth(cases.length - 1).screenshot({ path: 'artifacts/chat-reliable-dark.png' });
   await allCards.nth(17).screenshot({ path: 'artifacts/chat-deflect-dark.png' });
   await allCards.nth(cases.length + 1).screenshot({ path: 'artifacts/chat-dice-light.png' });
