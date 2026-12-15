@@ -1662,8 +1662,8 @@
   cursor: pointer;
 }
 /* close-disabled (ddd-6hx) makes the ✕ inert mid-roll; without this it still LOOKS
-   clickable and the refusal is silent — the exact thing the prop exists to avoid
-   (Codex closeout P2). Same treatment as the roller's own frozen controls. */
+   clickable and the refusal is silent — the exact thing the prop exists to avoid.
+   Same treatment as the roller's own frozen controls. */
 .modal__close:disabled { opacity: 0.5; cursor: not-allowed; }
 .modal__body { min-width: 0; }
 
