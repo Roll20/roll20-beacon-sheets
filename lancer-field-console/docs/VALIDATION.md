@@ -1,5 +1,29 @@
 # Release validation
 
+## Combat and status update submission — 11 December 2026
+
+The combined suite passed **132 tests, with 1 skipped** (optional private fixture). Production build/typecheck and release packaging passed. Feature validation below includes critical damage, chat, damage, Steady Aim, combat, manufacturer logos and the status pill; browser results are local, not live multiplayer evidence. The Ordnance regression verifies that preceding Protocols do not trigger its timing warning, while movement and non-Protocol actions still do. This update follows merged PR #190 and changes only `lancer-field-console/`. Manufacturer logos require one reimport to capture frame metadata; status/Ordnance/critical changes need only the updated sheet code. Existing imports without talent actions also need reimport for Steady Aim.
+
+## Derived status pill — 11 December 2026
+
+Status, Steady Aim and damage tests: **25 passed**. Coverage distinguishes zero HP from zero Structure, pending meltdown from destruction, critical reserves from healthy one-Structure/Stress NPCs, heat thresholds, condition precedence, Steady Aim, pilot survival and missing data. The browser check (`node scripts/status-smoke.mjs`) passed live resource edits, conditions, reload, actor switching, NPCs, five distinct colors, tooltip keyboard/touch access, escaped custom text, and both themes at desktop and mobile widths. Production build/typecheck passed. Status is derived from shared resources/conditions without new persistence or automatic damage resolution; live Roll20 cross-client verification remains pending.
+
+## Manufacturer header logos — 11 December 2026
+
+Local browser checks verified GMS, IPS-N, SSC, HORUS and Harrison Armory frame imports and header images, pilot-view continuity, reload, both themes and 390px layout. Existing saves without manufacturer metadata, unknown manufacturers and NPCs retain the original mark. Visual inspection caught and corrected embedded SVG page-layout styles. Build/typecheck and release packaging passed. Previously imported sheets need one reimport to capture the frame's manufacturer; live Roll20 rendering remains to be checked.
+
+## Automatic critical damage — 10 December 2026
+
+Unit tests: **124 passed, 1 skipped**. Coverage includes final-total critical eligibility, pilot/mech/NPC physical weapons, tech exclusions, independent weapon and actor histories, target selection, manual overrides, failed and delayed rolls, bounded local history, critical/Overkill expressions, flat damage, escaped chat metadata, and mocked Beacon posting with original roll IDs and whisper settings. Attack selections are not written to the shared character document.
+
+The critical browser check passed automatic damage, multiple damage entries, multiple targets, synchronized card/action controls, Barrage weapon isolation, Accuracy/Difficulty thresholds, failed attacks, scope resets, reactions, reload, NPC flat damage, read-only controls, and mobile/light-theme layout. Chat checks passed critical eligibility and automatic/manual damage context in both themes. Damage, Steady Aim and combat browser regressions passed. Production build/typecheck, release packaging and Git whitespace checks passed; the existing bundle-size advisory remains. These are local and mocked-host checks. Live Roll20 chat, 3D dice and player/GM behavior still require sandbox verification.
+
+## Steady Aim and Accuracy sources — 10 December 2026
+
+Unit tests: **113 passed, 1 skipped**. Coverage includes canonical protocol recognition, mech/weapon isolation, non-stacking effects, turn expiry, independent manual Immobilized, backup/reimport/reset behavior, source accounting and cancellation, escaped chat labels, and mocked Beacon posting with the original roll ID for public and GM-whispered rolls.
+
+The Steady Aim browser check passed activation/cancellation and Undo, Start turn expiry and Undo, manual conditions added during the effect, reload persistence, Rifle and reaction attacks, non-Rifle/tech exclusions, unchanged Accuracy controls, actor switching, read-only access and mobile layout. Chat checks cover named Accuracy sources in both themes, including partial/full cancellation and net Difficulty. Combat regression checks, production build/typecheck and release packaging passed; the existing bundle-size advisory remains. These checks are local and mocked-host evidence. Live GM/player synchronization, chat delivery, and 3D animation for the new behavior still require sandbox verification.
+
 ## Damage & Structure update
 
 Unit tests: **104 passed, 1 skipped**. New tests cover total missing Structure, zero-dice and destroyed-state guards, NPC maxima, terminal losses, invalid pools, every Structure outcome including multiple 1s, Trauma categories, Hull check thresholds, pilot survival, snapshot context, missing/partial/inconsistent dice, preview parity and interpreted chat cards. Mock Beacon checks verify one roll/one post under the original dice ID, GM whisper options, and no resource writes or automatic rerolls.

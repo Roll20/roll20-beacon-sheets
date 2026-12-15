@@ -1,4 +1,6 @@
 import { normalizeCombat } from './combat';
+import { normalizeMeltdown, supportsMeltdown } from './status';
+import { learnedDuelist, importedDice, normalizeDuelist } from './duelist';
 import { canonical, parseJSON } from './packs';
 import { calculateStats, combatData, numericStats } from './stats';
 import { resolvePortrait } from './portraits';
@@ -202,6 +204,7 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
         if (Object.keys(core).length) rules.push(equipment('core_system', { id: `${frame.data.id}:core`, name: core.name || 'Core system', description: `${text(core.passive_name)}<br>${text(core.passive_effect)}<br><br><b>${text(core.active_name)}</b><br>${text(core.active_effect)}`, ...core }, 'frame:core'));
         const actor = makeActor('mech', mech, frame.data, mi, [...bonuses, ...traits, core], options.loadoutIndex === number(mech.active_loadout_index));
         actor.subtitle = `${text(frame.data.name)} · ${text(loadout.name)}`;
+        actor.manufacturer = text(frame.data.source);
         actor.mounts = mountGroups;
         actors.push(actor);
       }
@@ -233,18 +236,25 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
     packs: packs.map(p => ({ name: p.name, version: p.version })), warnings: uniqueIssues.map(i => i.message),
     state: Object.fromEntries(actors.map(a => [a.id, { resources: clone(a.initialResources), items: clone(a.initialItems), conditions: [...a.initialConditions], notes: a.notes }])),
   };
+  if (learnedDuelist(document)) document.blademasterDice = importedDice(raw, raw.mechs?.[options.mechIndex]);
   return { document, issues: uniqueIssues };
 }
 
 export function reimport(next: SheetDocument, previous: SheetDocument | null, reset = false): SheetDocument {
   const result = clone(next);
   if (!previous || reset || next.sourceId !== previous.sourceId) return result;
+  if (learnedDuelist(previous) && learnedDuelist(result)) {
+    result.blademasterDice = previous.blademasterDice ?? result.blademasterDice;
+    result.unstoppableUsed = previous.unstoppableUsed;
+    normalizeDuelist(result);
+  }
   if (previous.combatActions) result.combatActions = normalizeCombat(previous.combatActions);
   if (previous.ruleItems) result.ruleItems = Object.fromEntries(result.rules.filter(item => previous.ruleItems?.[item.key]).map(item => [item.key, clone(previous.ruleItems![item.key])]));
   for (const actor of result.actors) {
     const old = previous.state[actor.id];
     const state = result.state[actor.id];
     if (!old) continue;
+    if (supportsMeltdown(actor.kind, state.resources)) state.meltdown = normalizeMeltdown(old.meltdown);
     if (old.portraitCrop?.source === actor.portrait) state.portraitCrop = clone(old.portraitCrop);
     for (const [key, resource] of Object.entries(state.resources)) if (old.resources[key]) resource.current = old.resources[key].current;
     for (const key of Object.keys(state.items)) if (old.items[key]) state.items[key] = clone(old.items[key]);

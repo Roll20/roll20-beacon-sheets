@@ -1,9 +1,14 @@
-import { resolveDamageRoll, type DamageRollContext, type DamageOutcome } from './damage';
-export interface RollRequest { title: string; expression: string; actor: string; callsign?: string; whisper: boolean; theme?: 'dark' | 'light'; damageContext?: DamageRollContext }
+import { resolveDamageRoll, type OutcomeContext, type DamageOutcome } from './damage';
+import type { Equipment } from './types';
+import type { AttackContext, DamageContext } from './critical';
+import { reliableResult } from './reliable';
+export interface AccuracySource { label: string; value: number }
+export interface RollAccuracy { sources: AccuracySource[]; accuracy: number; difficulty: number; net: number }
+export interface RollRequest { title: string; expression: string; actor: string; callsign?: string; whisper: boolean; theme?: 'dark' | 'light'; damageContext?: OutcomeContext; accuracyContext?: RollAccuracy; attackContext?: AttackContext; weaponDamage?: DamageContext }
 export interface DieFace { value: number; discarded?: boolean }
 export interface DiceGroup { label: string; sides: number; faces: DieFace[]; note?: string }
 export interface DiceBreakdown { groups: DiceGroup[]; modifiers: number[]; unavailable: boolean }
-export interface RollResult extends RollRequest { total: number; detail: string; offline: boolean; dice?: DiceBreakdown; outcome?: DamageOutcome }
+export interface RollResult extends RollRequest { total: number; detail: string; offline: boolean; dice: DiceBreakdown; outcome?: DamageOutcome; reliableNote?: string }
 interface Term { sign: number; count: number; sides: number; keep?: number; reroll: boolean; flat?: number }
 
 export function parseExpression(input: string): Term[] {
@@ -30,8 +35,37 @@ export function checkExpression(bonus: number, accuracy: number, difficulty: num
   return `1d20${bonus >= 0 ? '+' : ''}${Math.trunc(bonus)}${net ? `${net > 0 ? '+' : '-'}${Math.abs(net)}d6kh1` : ''}`;
 }
 
+// Sources and the expression are calculated together; negative contributions
+// count as Difficulty without hiding positive sources that they cancel.
+export function sourcedCheck(bonus: number, sources: AccuracySource[], difficulty: number): { expression: string; accuracyContext: RollAccuracy } {
+  if (!Number.isFinite(difficulty) || sources.some(s => !Number.isFinite(s.value))) throw new Error('Roll modifiers must be numbers.');
+  const normalized = sources.map(s => ({ label: s.label, value: Math.trunc(s.value) })).filter(s => s.value !== 0);
+  const accuracy = normalized.reduce((sum, s) => sum + Math.max(0, s.value), Math.max(0, -Math.trunc(difficulty)));
+  const negative = normalized.reduce((sum, s) => sum + Math.max(0, -s.value), Math.max(0, Math.trunc(difficulty)));
+  const positive = normalized.filter(s => s.value > 0);
+  if (difficulty < 0) positive.push({ label: 'Negative Difficulty control', value: -Math.trunc(difficulty) });
+  return { expression: checkExpression(bonus, accuracy, negative), accuracyContext: { sources: positive, accuracy, difficulty: negative, net: accuracy - negative } };
+}
+
+export function weaponAccuracySources(item: Equipment): AccuracySource[] {
+  const accurate = item.tags.some(t => /^accurate\b/i.test(t)) ? 1 : 0;
+  const inaccurate = item.tags.some(t => /^inaccurate\b/i.test(t)) ? 1 : 0;
+  return [{ label: 'Accurate', value: accurate }, { label: 'Inaccurate', value: -inaccurate },
+    { label: `${item.name} Accuracy`, value: item.accuracy - accurate + inaccurate }].filter(s => s.value !== 0);
+}
+
+export function accuracySummary(context: RollAccuracy): string {
+  const net = context.net;
+  return `${context.accuracy} Accuracy − ${context.difficulty} Difficulty → ${net === 0 ? 'no Accuracy/Difficulty dice' : `${Math.abs(net)} ${net > 0 ? 'Accuracy' : 'Difficulty'} ${Math.abs(net) === 1 ? 'die' : 'dice'}, ${net > 0 ? 'add' : 'subtract'} highest`}`;
+}
+
 export function damageExpression(expression: string, critical = false, overkill = false): string {
   return parseExpression(expression).map((t, i) => `${t.sign < 0 ? '-' : i ? '+' : ''}${t.flat !== undefined ? t.flat : `${t.count * (critical ? 2 : 1)}d${t.sides}${overkill || t.reroll ? 'r1' : ''}${critical ? `kh${t.keep || t.count}` : t.keep ? `kh${t.keep}` : ''}`}`).join('');
+}
+
+export function resolveRoll(request: RollRequest, rolled: number, dice: DiceBreakdown, offline: boolean): RollResult {
+  const damage = reliableResult(rolled, request.attackContext?.reliable, request.weaponDamage?.reliable);
+  return { ...request, ...damage, dice, detail: describeDice(dice), offline, outcome: resolveDamageRoll(request.damageContext, dice, rolled) };
 }
 
 export function previewRoll(request: RollRequest, random = Math.random): RollResult {
@@ -51,7 +85,7 @@ export function previewRoll(request: RollRequest, random = Math.random): RollRes
     groups.push({ sides: t.sides, dice: t.count, results: dice });
   }
   const dice = diceBreakdown(request.expression, groups);
-  return { ...request, total, dice, detail: describeDice(dice), offline: true, outcome: resolveDamageRoll(request.damageContext, dice, total) };
+  return resolveRoll(request, total, dice, true);
 }
 
 // Accept only Beacon's documented grouped results. Do not infer missing faces

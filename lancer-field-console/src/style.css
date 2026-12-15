@@ -6,3 +6,18 @@
 .console-shell button.reaction-button { background: #2866a8; border-color: #2866a8; color: #fff; }
 .console-shell button.reaction-button:hover:not(:disabled) { background: #20548c; border-color: #20548c; }
 .console-shell button.reaction-button small { color: inherit; }
+
+.resource.danger-zone { background: #fff5ca; border-color: #b59d37; color: #67570d; }
+.resource.at-cap { background: #ffead4; border-color: #c97329; color: #834007; }
+.resource.overheating { background: #ffe5e9; border-color: #b74b60; color: #8e2334; }
+.theme-dark .resource.danger-zone { background: #413b20; border-color: #a8913b; color: #fce798; }
+.theme-dark .resource.at-cap { background: #49311f; border-color: #c27c45; color: #ffca93; }
+.theme-dark .resource.overheating { background: #512d38; border-color: #c36172; color: #ffc6cc; }
+.console-shell .resource:is(.danger-zone,.at-cap,.overheating)>span { color: inherit; font-weight: 700; }
+
+.stat-resource { container-type: inline-size; }
+.stat-resource strong { white-space: nowrap; font-size: min(34px, var(--stat-fit, 49cqi)); }
+.stat-resource strong.compact { --stat-fit: 33cqi; }
+.stat-resource small { font-size: .68em; margin-left: .08em; color: #52635b; }
+.theme-dark .stat-resource small { color: #b4c3d9; }
+@media (max-width: 600px) { .stat-resource strong { font-size: min(27px, var(--stat-fit, 49cqi)); } }

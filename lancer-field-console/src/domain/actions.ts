@@ -1,3 +1,4 @@
+import { duelistActions } from './duelist';
 import { array, record, text, type Equipment, type EquipmentAction, type Json } from './types';
 
 export function activationLabel(value: unknown): string {
@@ -33,8 +34,8 @@ export function readEquipmentActions(data: Json): EquipmentAction[] {
 }
 
 export function displayedActions(item: Equipment): EquipmentAction[] {
-  if (item.actions) return item.actions;
+  if (item.actions) return duelistActions(item, item.actions);
   // Existing schema-v1 saves retain their raw definitions and flattened action
   // effects. Recover timing metadata without repeating those effects.
-  return readEquipmentActions(record(item.data)).map(action => ({ ...action, description: '' }));
+  return duelistActions(item, readEquipmentActions(record(item.data)).map(action => ({ ...action, description: '' })));
 }

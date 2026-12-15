@@ -5,11 +5,13 @@ import type { Equipment, EquipmentAction, ItemState } from '../domain/types';
 import { displayedActions } from '../domain/actions';
 import { actionBadge, displayedTags } from '../domain/tags';
 import RulesBadge from './RulesBadge.vue';
-import { equipmentClassification } from '../domain/equipment';
+import { damageOptions, equipmentClassification, isCustomPaintJob } from '../domain/equipment';
 import { equipmentUsePools, spentUses, normalizeFrequencyUses } from '../domain/uses';
 import UseCheckboxes from './UseCheckboxes.vue';
+import CriticalDamageControls from './CriticalDamageControls.vue';
+import { duelistMove, duelistRank } from '../domain/duelist';
 const props = defineProps<{ item: Equipment; state?: ItemState; combat?: boolean; editable: boolean }>();
-const emit = defineEmits<{ action: [item: Equipment, action: EquipmentAction, index: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: ItemState[keyof ItemState]] }>();
+const emit = defineEmits<{ paint: [item: Equipment]; action: [item: Equipment, action: EquipmentAction, index: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: ItemState[keyof ItemState]] }>();
 const usePools = computed(() => equipmentUsePools(props.item));
 function updateUses(pool: string, value: number) {
   if (pool === 'limited') emit('update', props.item.key, 'uses', value);
@@ -17,7 +19,7 @@ function updateUses(pool: string, value: number) {
 }
 const sanitize = (value: string) => DOMPurify.sanitize(value, { ALLOWED_TAGS: ['b', 'strong', 'i', 'em', 'br', 'p', 'ul', 'ol', 'li', 'span'], ALLOWED_ATTR: [] });
 const html = computed(() => sanitize(props.item.description));
-const actions = computed(() => displayedActions(props.item).map(action => ({ ...action, html: sanitize(action.description), triggerHtml: sanitize(action.trigger) })));
+const actions = computed(() => displayedActions(props.item).filter(action => !duelistMove(props.item, action)).map(action => ({ ...action, html: sanitize(action.description), triggerHtml: sanitize(action.trigger) })));
 const activations = computed(() => [...new Set(actions.value.map(a => a.activation).filter(Boolean))]);
 const tags = computed(() => displayedTags(props.item));
 const weapon = computed(() => ['weapons'].includes(props.item.category) || props.item.damage.length > 0 || props.item.attackBonus !== undefined || ['weapon', 'tech'].includes(String(props.item.data.type).toLowerCase()));
@@ -26,12 +28,17 @@ const weapon = computed(() => ['weapons'].includes(props.item.category) || props
   <article class="equipment-card" :class="{ destroyed: state?.destroyed }">
     <div class="card-kicker"><span class="equipment-classification">{{ equipmentClassification(item) }}</span><span>{{ item.range }}</span></div>
     <div class="equipment-title"><span class="equipment-symbol" aria-hidden="true">{{ weapon ? '⌖' : '▧' }}</span><h3>{{ item.name }}</h3></div>
+    <slot v-if="duelistRank(item)" name="duelist" />
     <div v-if="activations.length" class="tags action-types" aria-label="Action types"><RulesBadge v-for="activation in activations" :key="activation" :badge="actionBadge(activation)" /></div>
     <div v-if="tags.length" class="tags"><RulesBadge v-for="(tag, index) in tags" :key="index" :badge="tag" /></div>
     <div v-if="weapon" class="weapon-actions">
       <button v-if="!item.noAttack" class="attack-button" :disabled="!editable || state?.destroyed" @click="emit('attack', item)">⌖ Attack</button>
-      <button v-for="(damage, index) in item.damage" :key="index" :disabled="!editable || state?.destroyed" @click="emit('damage', item, index)">{{ damage.expression }} <span>{{ damage.type }}</span></button>
+      <button v-for="(damage, index) in damageOptions(item)" :title="damage.hint" :key="index" :disabled="!editable || state?.destroyed" @click="emit('damage', item, index)">{{ damage.expression }} <span>{{ damage.type }}</span></button>
     </div>
+    <div v-if="isCustomPaintJob(item)" class="weapon-actions">
+      <button :disabled="!editable || state?.destroyed" title="Roll when taking Structure damage" @click="emit('paint', item)">Roll 1d6</button>
+    </div>
+    <CriticalDamageControls :item="item" :disabled="!editable || !!state?.destroyed" />
     <details v-if="html" :open="!combat"><summary>Rules &amp; effects</summary><div class="rules-copy" v-html="html"></div></details>
     <section v-if="actions.length" class="equipment-actions" aria-label="Actions and reactions">
       <div v-for="(action, index) in actions" :key="index" class="equipment-action">

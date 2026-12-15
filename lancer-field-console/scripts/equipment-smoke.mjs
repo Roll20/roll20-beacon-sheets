@@ -47,8 +47,17 @@ try {
   await page.locator('[aria-label="Active action"]').getByRole('button', { name: 'Attack', exact: true }).first().click();
   await expect(page.locator('.roll-history .roll-result')).toHaveCount(1);
   await expect(page.locator('.roll-history')).toContainText('Assault Rifle');
+  await expect(page.locator('.roll-history')).toContainText('Reliable 2 · Deals 2 Kinetic damage on a miss.');
+  await page.evaluate(() => { Math.random = () => 0; });
   await card('Assault Rifle').getByRole('button', { name: '1d6 Kinetic', exact: true }).click();
   await expect(page.locator('.roll-history .roll-result')).toHaveCount(2);
+  const latest = page.locator('.roll-history .roll-result').first();
+  await expect(latest.locator('strong')).toHaveText('2');
+  await expect(latest).toContainText('Reliable 2 · Increased damage from 1 to 2.');
+  await page.locator('[aria-label="Active action"]').getByRole('button', { name: '1d6 Kinetic', exact: true }).click();
+  await expect(page.locator('.roll-history .roll-result')).toHaveCount(3);
+  await expect(latest.locator('strong')).toHaveText('2');
+  await expect(latest).toContainText('Reliable 2 · Increased damage from 1 to 2.');
   await card('Assault Rifle').getByLabel('Destroyed', { exact: true }).check();
   await expect(card('Assault Rifle').getByRole('button', { name: '⌖ Attack', exact: true })).toBeDisabled();
   await page.getByLabel('Survey shield [demo] Limited use 2 spent', { exact: true }).check();
@@ -80,6 +89,29 @@ try {
   await expect(card('Defensive screen').locator('.equipment-classification')).toHaveText('System');
   await expect(card('Defensive screen').locator('.action-types')).toHaveText('Quick Action');
   await expect(card('Defensive screen').getByRole('button', { name: /Attack/ })).toHaveCount(0);
+
+  const launcher = 'Bristlecrown Flechette Launcher', paint = 'Custom Paint Job';
+  const weaponId = 'mw_bristlecrown_flechette_launcher', systemId = 'ms_custom_paint_job';
+  loadout.mounts[0].slots[0].weapon = { id: weaponId, data: { id: weaponId, name: launcher, mount: 'Auxiliary', type: 'CQB', damage: [{ type: 'Kinetic', val: 1 }] } };
+  loadout.systems.push({ id: systemId, data: { id: systemId, name: paint } });
+  await load(importCharacter(raw, [], options).document);
+  for (const value of ['1', '3']) {
+    await card(launcher).getByRole('button', { name: value + ' Kinetic', exact: true }).click();
+    await expect(latest.locator('strong')).toHaveText(value);
+  }
+  await card(paint).getByRole('button', { name: 'Roll 1d6' }).click();
+  await expect(latest).toContainText(paint);
+  await expect(latest).toContainText('1d6');
+  await expect(latest).toContainText(/Scratched Paint|No Effect/);
+  await expect(card(paint).getByRole('checkbox')).not.toBeChecked();
+  await card(launcher).getByRole('button', { name: /Attack/ }).click();
+  await page.getByRole('button', { name: 'Begin Skirmish', exact: true }).click();
+  const active = page.locator('[aria-label="Active action"]');
+  await expect(active.getByRole('button', { name: '1 Kinetic', exact: true })).toBeVisible();
+  await active.getByRole('button', { name: '3 Kinetic', exact: true }).click();
+  await expect(latest.locator('strong')).toHaveText('3');
+  await card(paint).getByLabel('Destroyed', { exact: true }).check();
+  await expect(card(paint).getByRole('button', { name: 'Roll 1d6' })).toBeDisabled();
 
   // Optional private exports: validate in memory, never save fixtures or screenshots.
   for (const path of process.argv.slice(2)) {

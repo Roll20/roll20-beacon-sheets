@@ -20,6 +20,10 @@ Vue, Vite, TypeScript, Vitest, Playwright, JSZip, DOMPurify, and the Beacon SDK 
 
 `regexp-quote` 0.0.0 omits its license file in npm; `licenses/regexp-quote.txt` preserves the author's MIT notice from https://github.com/dbrock/node-regexp-quote/blob/master/MIT-LICENSE. Beacon SDK 0.2.3 declares ISC but ships no separate copyright/license notice; `licenses/beacon-sdk-ISC.txt` records that provenance and the standard ISC terms without inventing a copyright holder. Any additional SDK attribution supplied by Roll20 should be included in the distributed notices.
 
+The derived status summary in `src/domain/status.ts` follows the bundled condition references and the Structure/overheating rules above. Zero-Stress meltdown timing was checked against the public [Stress reference](https://lancer.wiki.gg/wiki/Reactor_meltdown), and one-Stress NPC overheating against the [LANCER FAQ](https://lancer-faq.netlify.app/), on 11 December 2026. Summary colors and severity labels are sheet UI conventions, not additional game conditions.
+
+Manufacturer logos in `src/assets/manufacturers/` were supplied by the maintainer on 11 December 2026 (GMS, IPS-N, SSC, HORUS and Harrison Armory). Embedded page-layout sizing/margins were removed from the SVG roots so they render within the header; artwork and colors are preserved. They depict LANCER manufacturers and are not relicensed under this project's software license.
+
 LANCER is published by Massif Press. Game rules, setting, art, and third-party LCP content have their own rights and are not relicensed by this software license. No paid rules database is bundled. Synthetic pilot/NPC examples contain illustrative/demo entries and basic play statistics, not complete sourcebook content.
 
 An optional private test can read `fixtures/europa-cega.lcp`. The file is not distributed here; that test is skipped in a clean checkout. No player exports, portrait URLs from player exports, or private/paid LCP files are included.

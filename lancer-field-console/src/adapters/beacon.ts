@@ -1,8 +1,7 @@
 import { initRelay, type Dispatch, type Character, type JSONObject, type Settings } from '@roll20-official/beacon-sdk';
 import { decodeDocument } from './storage';
-import { diceBreakdown, describeDice, parseExpression, type RollRequest, type RollResult } from '../domain/rolls';
-import { renderRollCard } from '../domain/chat';
-import { resolveDamageRoll } from '../domain/damage';
+import { diceBreakdown, parseExpression, resolveRoll, type RollRequest, type RollResult } from '../domain/rolls';
+import { renderRollResult } from '../domain/chat';
 import type { SheetDocument } from '../domain/types';
 
 export interface HostEvents {
@@ -76,9 +75,10 @@ export async function connectBeacon(events: HostEvents) {
       if (!Number.isFinite(total)) throw new Error('Roll20 returned no roll total.');
       if (typeof response.messageId !== 'string' || !response.messageId.trim()) throw new Error('Roll20 returned no roll message ID. No chat card was posted.');
       const dice = diceBreakdown(request.expression, result.results.rolls);
+      const resolved = resolveRoll(request, total, dice, false);
       // Posting under the original roll ID lets Roll20 animate its 3D dice.
-      await dispatch.post({ characterId, messageId: response.messageId, content: renderRollCard(request, total, dice), options: request.whisper ? { whisper: 'gm' } : {} });
-      return { ...request, total, dice, detail: describeDice(dice), offline: false, outcome: resolveDamageRoll(request.damageContext, dice, total) };
+      await dispatch.post({ characterId, messageId: response.messageId, content: renderRollResult(resolved), options: request.whisper ? { whisper: 'gm' } : {} });
+      return resolved;
     },
   };
 }

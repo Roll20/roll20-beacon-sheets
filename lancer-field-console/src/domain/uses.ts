@@ -1,4 +1,5 @@
 import { displayedActions } from './actions';
+import { isCustomPaintJob } from './equipment';
 import { record, type Equipment, type ItemState } from './types';
 
 export interface UsePool { key: string; label: string; capacity: number }
@@ -16,7 +17,7 @@ export function parseFrequency(value: unknown): { capacity: number; period: stri
 export function equipmentUsePools(item: Equipment): UsePool[] {
   const pools: UsePool[] = [];
   if (Number.isSafeInteger(item.limited) && item.limited! > 0) pools.push({ key: 'limited', label: 'Limited', capacity: item.limited! });
-  const root = parseFrequency(item.data?.frequency);
+  const root = parseFrequency(item.data?.frequency) ?? (isCustomPaintJob(item) ? { capacity: 1, period: 'full repair' } : undefined);
   const add = (name: string, frequency: ReturnType<typeof parseFrequency>) => {
     if (!frequency) return;
     const timing = `${frequency.capacity}/${frequency.period}`;
