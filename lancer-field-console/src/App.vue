@@ -2,7 +2,10 @@
 import { computed, onMounted, ref, watch, nextTick, provide, reactive } from 'vue';
 import EquipmentCard from './components/EquipmentCard.vue';
 import DuelistPanel from './components/DuelistPanel.vue';
-import { duelistRank, learnedDuelist, validPool } from './domain/duelist';
+import { duelistRank, learnedDuelist } from './domain/duelist';
+import OratorPanel from './components/OratorPanel.vue';
+import { learnedOrator, spendOratorDice, startingOratorDice } from './domain/orator';
+import { validPool } from './domain/talentDice';
 import ManufacturerMark from './components/ManufacturerMark.vue';
 import ActorStatusPill from './components/ActorStatusPill.vue';
 import { heatLevel, normalizeMeltdown, supportsMeltdown } from './domain/status';
@@ -15,7 +18,7 @@ import { LocalAttackHistory, damageChoice, damageSummary, emptyAttackHistory, is
 import { criticalControlsKey } from './components/criticalControls';
 import ConditionButton from './components/ConditionButton.vue';
 import { conditionOptions } from './domain/conditionRules';
-import { effectiveConditions, steadyAimActive, steadyAimAccuracy, type CombatTracker } from './domain/combat';
+import { effectiveConditions, steadyAimActive, steadyAimAccuracy, type CombatTracker, type TalentSpend } from './domain/combat';
 import type { EquipmentAction, Meltdown } from './domain/types';
 import CollapsibleSection from './components/CollapsibleSection.vue';
 import type { SectionScope } from './components/sectionPreferences';
@@ -230,17 +233,32 @@ function adjustDuelist(value: number | boolean) {
   else return;
   save();
 }
-function updateCombatActions(state: CombatTracker, deflectDice?: number) {
+function adjustOrator(value: number | boolean | 'reset') {
+  const doc = document.value;
+  if (!editable.value || rolling.value || !doc) return;
+  const item = learnedOrator(doc);
+  if (!item) return;
+  if (value === 'reset') {
+    doc.oratorDice = startingOratorDice(item);
+    delete doc.voiceOfReasonUsed;
+  } else if (typeof value === 'boolean') doc.voiceOfReasonUsed = value;
+  else if (validPool(value)) doc.oratorDice = value;
+  else return;
+  save();
+}
+function updateCombatActions(state: CombatTracker, spend?: TalentSpend) {
   const doc = document.value;
   if (!editable.value || !doc || rolling.value) return;
-  if (deflectDice !== undefined) {
+  if (spend && actor.value?.kind !== 'mech') return;
+  if (spend?.kind === 'orator' && !spendOratorDice(doc, spend.move)) return;
+  if (spend?.kind === 'deflect') {
     const available = doc.blademasterDice ?? 0;
-    if (actor.value?.kind !== 'mech' || !learnedDuelist(doc) || !validPool(deflectDice) || !deflectDice || available < deflectDice) return;
-    doc.blademasterDice = available - deflectDice;
+    if (!learnedDuelist(doc) || !validPool(spend.dice) || !spend.dice || available < spend.dice) return;
+    doc.blademasterDice = available - spend.dice;
   }
   doc.combatActions = state;
   save();
-  if (deflectDice) void roll('Duelist // Deflect', `${deflectDice}d6`, { kind: 'deflect', dice: deflectDice });
+  if (spend?.kind === 'deflect') void roll('Duelist // Deflect', `${spend.dice}d6`, spend);
 }
 async function chooseAttack(item: Equipment) {
   if (!editable.value || rolling.value) return;
@@ -355,6 +373,10 @@ function correctStat(key: string, event: Event) {
                 <template #duelist>
                   <DuelistPanel :item="item" :dice="document.blademasterDice ?? 0" :used="!!document.unstoppableUsed"
                     :editable="editable && !rolling" :can-act="actor.kind === 'mech'" @dice="adjustDuelist" @used="adjustDuelist" @action="chooseFeature" />
+                </template>
+                <template #orator>
+                  <OratorPanel :item="item" :dice="document.oratorDice ?? 0" :used="!!document.voiceOfReasonUsed"
+                    :editable="editable && !rolling" :can-act="actor.kind === 'mech'" @dice="adjustOrator" @used="adjustOrator" @reset="adjustOrator('reset')" @action="chooseFeature" />
                 </template>
               </EquipmentCard>
             </div>

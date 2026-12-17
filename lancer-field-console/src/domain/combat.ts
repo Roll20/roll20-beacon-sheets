@@ -1,11 +1,14 @@
 import { array, clone, number, record, text, type Actor, type Equipment, type EquipmentAction, type ItemState } from './types';
 import { equipmentClassification, mechEquipmentSections } from './equipment';
+import { isOratorMove, oratorHint, oratorMove, type OratorMove } from './orator';
 
 export type ActionPayment = 'standard' | 'free' | 'overcharge' | 'reaction' | 'protocol';
+export type TalentSpend = { kind: 'deflect'; dice: number } | { kind: 'orator'; move: OratorMove };
 export interface CombatAction {
   id: string; name: string; cost: number; repeatKey?: string; payment?: ActionPayment;
   weapons?: boolean; tech?: boolean; frequency?: string; itemKey?: string; detail?: string;
   effect?: 'steady-aim';
+  orator?: OratorMove;
 }
 export interface WeaponChoice { key: string; auxiliary: boolean }
 export interface CombatEntry {
@@ -32,6 +35,7 @@ export function normalizeCombat(value: unknown): CombatTracker {
   const action = (value: unknown): CombatAction => {
     const a = record(value);
     return { id: text(a.id).slice(0, 500), name: text(a.name).slice(0, 300), cost: Math.min(2, count(a.cost)),
+      ...(isOratorMove(a.orator) ? { orator: a.orator } : {}),
       repeatKey: text(a.repeatKey).slice(0, 500) || undefined, payment: payments.includes(a.payment) ? a.payment : undefined,
       weapons: a.weapons === true, tech: a.tech === true, frequency: text(a.frequency).slice(0, 200), itemKey: text(a.itemKey).slice(0, 500), detail: text(a.detail).slice(0, 2000), ...(a.effect === 'steady-aim' ? { effect: 'steady-aim' as const } : {}) };
   };
@@ -64,6 +68,11 @@ export function baseActions(kind: Actor['kind']): CombatAction[] {
   return actions;
 }
 export function importedAction(item: Equipment, action: EquipmentAction, index: number): CombatAction {
+  const orator = oratorMove(item, action);
+  if (orator) return {
+    id: `item:${item.key}:${index}`, name: action.name, cost: 0, payment: 'free', itemKey: item.key,
+    orator, frequency: '1/round', detail: oratorHint(orator),
+  };
   const activation = action.activation.toLowerCase();
   const payment: ActionPayment = activation === 'reaction' ? 'reaction' : activation === 'protocol' ? 'protocol' : activation === 'free action' ? 'free' : 'standard';
   const steadyAim = item.id === 't_crack_shot' && activation === 'protocol' && /^(?:rank \d+\s*\/\s*)?steady aim$/i.test(action.name.trim());
@@ -100,7 +109,7 @@ export function actionWarnings(state: CombatTracker, actor: Actor, action: Comba
   }
   if (payment === 'overcharge' && !state.freeActions) warnings.push('No Overcharge action available.');
   if (payment === 'overcharge' && (action.cost !== 1 || actor.kind !== 'mech')) warnings.push('Ordinary Overcharge grants a mech quick action, not a full action or pilot/NPC action.');
-  if (payment === 'free') warnings.push('A feature or GM ruling must grant this free action; its conditions are not evaluated automatically.');
+  if (payment === 'free' && !action.orator) warnings.push('A feature or GM ruling must grant this free action; its conditions are not evaluated automatically.');
   if (payment === 'free' || payment === 'overcharge' || payment === 'protocol') if (!state.active) warnings.push('Free actions and protocols normally require your own turn.');
   if (payment === 'protocol' && (state.moved || state.entries.some(e => e.payment !== 'protocol'))) warnings.push('Protocols must be used at the start of your turn.');
   if (payment === 'protocol' && state.entries.some(e => e.action.id === action.id)) warnings.push('This protocol was already used this turn.');
@@ -113,7 +122,7 @@ export function actionWarnings(state: CombatTracker, actor: Actor, action: Comba
   if (state.prepared) warnings.push('A prepared action is being held. Resolve or drop it before taking other actions.');
   if (conditions.some(c => /^(stunned|shut down)$/i.test(c)) && action.id !== 'boot-up') warnings.push('Current status normally prevents acting.');
   if (action.id === 'boost' && conditions.some(c => /^(slowed|immobilized)$/i.test(c))) warnings.push('Current condition prevents Boost.');
-  if (action.frequency && payment !== 'reaction') warnings.push(`Verify frequency: ${action.frequency}. Uses and feature effects remain manual.`);
+  if (action.frequency && payment !== 'reaction' && !action.orator) warnings.push(`Verify frequency: ${action.frequency}. Uses and feature effects remain manual.`);
   return warnings;
 }
 export function weaponWarnings(actor: Actor, action: CombatAction, choices: WeaponChoice[], items: Record<string, ItemState>, state: CombatTracker): string[] {

@@ -1,4 +1,5 @@
 import { duelistActions } from './duelist';
+import { oratorActions, oratorRank } from './orator';
 import { array, record, text, type Equipment, type EquipmentAction, type Json } from './types';
 
 export function activationLabel(value: unknown): string {
@@ -34,6 +35,12 @@ export function readEquipmentActions(data: Json): EquipmentAction[] {
 }
 
 export function displayedActions(item: Equipment): EquipmentAction[] {
+  const rank = oratorRank(item);
+  if (rank) {
+    const actions = item.actions?.length ? item.actions : array(item.data?.ranks).slice(0, rank)
+      .flatMap((data, index) => readEquipmentActions(record(data)).map(a => ({ ...a, name: `Rank ${index + 1} / ${a.name}` })));
+    return oratorActions(item, actions);
+  }
   if (item.actions) return duelistActions(item, item.actions);
   // Existing schema-v1 saves retain their raw definitions and flattened action
   // effects. Recover timing metadata without repeating those effects.

@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import type { Actor, Equipment, EquipmentAction, ItemState, SheetDocument } from '../domain/types';
 import { clone } from '../domain/types';
 import { actionBudget, actionWarnings, baseActions, importedAction, nextTurn, normalizeCombat, recordAction, spentActions, techOptions, weaponItems, weaponWarnings, steadyAimActive, endSteadyAim,
-  type ActionPayment, type CombatAction, type CombatTracker, type WeaponChoice } from '../domain/combat';
+  type ActionPayment, type CombatAction, type CombatTracker, type TalentSpend, type WeaponChoice } from '../domain/combat';
 import { displayedActions } from '../domain/actions';
-import { duelistMove, unstoppable, validPool, type DuelistMove } from '../domain/duelist';
+import { duelistMove, unstoppable, type DuelistMove } from '../domain/duelist';
+import { canSpendOratorDice, oratorCost } from '../domain/orator';
+import { validPool } from '../domain/talentDice';
 import { damageOptions, equipmentClassification } from '../domain/equipment';
 import CollapsibleSection from './CollapsibleSection.vue';
 import type { SectionScope } from './sectionPreferences';
 import RulesBadge from './RulesBadge.vue';
-import { actionRules } from '../domain/actionRules';
+import { actionRules, techDescription } from '../domain/actionRules';
 import CriticalDamageControls from './CriticalDamageControls.vue';
 
 const props = defineProps<{ actor: Actor; document: SheetDocument; items: Record<string, ItemState>; conditions: string[]; scope: SectionScope; editable: boolean }>();
-const emit = defineEmits<{ change: [state: CombatTracker, deflectDice?: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; check: [name: string, bonus: number] }>();
+const emit = defineEmits<{ change: [state: CombatTracker, spend?: TalentSpend]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; check: [name: string, bonus: number] }>();
 const section = ref<InstanceType<typeof CollapsibleSection>>();
 const selectionPanel = ref<HTMLElement>();
 const state = computed(() => normalizeCombat(props.document.combatActions));
@@ -26,6 +28,7 @@ const actions = computed(() => baseActions(props.actor.kind));
 const weapons = computed(() => weaponItems(props.actor));
 const allItems = computed(() => [...props.actor.equipment, ...(props.actor.kind === 'pilot' ? [] : props.document.rules)]);
 const tech = computed(() => techOptions(props.actor));
+const techId = useId();
 const spent = computed(() => spentActions(state.value));
 const budget = computed(() => actionBudget(state.value));
 const remaining = computed(() => Math.max(0, budget.value - spent.value));
@@ -34,6 +37,12 @@ const active = computed(() => state.value.entries.find(e => e.id === state.value
 type Draft = { action: CombatAction; payment: ActionPayment; weapons: WeaponChoice[]; options: string[]; preparing?: boolean; trigger: string; move?: DuelistMove; deflectDice?: number };
 const draft = ref<Draft>();
 const pool = computed(() => props.document.blademasterDice ?? 0);
+const oratorCostLabel = computed(() => {
+  const move = draft.value?.action.orator;
+  if (!move) return '';
+  const cost = oratorCost(move);
+  return cost === 1 ? '1 die' : `${cost} dice`;
+});
 const history = ref<{ before: CombatTracker; after: string }[]>([]);
 const notice = ref('');
 const canUndo = computed(() => props.editable && !!history.value.length && history.value.at(-1)?.after === JSON.stringify(state.value));
@@ -46,12 +55,15 @@ const selectedWarnings = computed(() => {
   return [...actionWarnings(state.value, props.actor, d.action, d.payment, d.options, props.conditions),
     ...(d.move && !pool.value ? ['No Blademaster dice available.'] : []),
     ...(unstoppable(d.move) && props.document.unstoppableUsed ? ['Unstoppable is marked used this round.'] : []),
+    ...(d.action.orator && !canSpendOratorDice(props.document, d.action.orator) ? ['Not enough Orator dice.'] : []),
+    ...(d.action.orator && props.document.voiceOfReasonUsed ? ['Voice of Reason is already marked used this round.'] : []),
     ...(d.action.weapons ? weaponWarnings(props.actor, d.action, d.weapons, props.items, state.value) : [])];
 });
 const ready = computed(() => {
   const d = draft.value;
   if (!d || (d.action.weapons && !d.weapons.length) || (d.preparing && !d.trigger.trim())) return false;
   if (d.move === 'Deflect') return validPool(d.deflectDice) && d.deflectDice > 0 && d.deflectDice <= pool.value;
+  if (d.action.orator) return props.actor.kind === 'mech' && canSpendOratorDice(props.document, d.action.orator);
   return true;
 });
 const isSelected = (action: CombatAction) => !!draft.value && draft.value.action.id === action.id && !!(action.weapons || action.tech);
@@ -61,12 +73,12 @@ function warningLabel(action: CombatAction) {
   const first = warningsFor(action)[0] || '';
   return first.includes('Not enough') ? '⚠ Budget spent' : first.includes('already used') ? '⚠ Already used' : first.includes('Outside') ? '⚠ Outside your turn' : first ? '⚠ Check restrictions' : costLabel(action);
 }
-function update(next: CombatTracker, message = '', deflectDice?: number) {
+function update(next: CombatTracker, message = '', spend?: TalentSpend) {
   if (!props.editable) return;
   const normalized = normalizeCombat(next);
   history.value.push({ before: clone(state.value), after: JSON.stringify(normalized) });
   history.value = history.value.slice(-12);
-  notice.value = message; emit('change', normalized, deflectDice);
+  notice.value = message; emit('change', normalized, spend);
 }
 function undo() { if (!canUndo.value) return; const previous = history.value.pop()!; draft.value = undefined; notice.value = 'Action tracking undone. Chat rolls and resource edits are unchanged.'; emit('change', previous.before); }
 watch(() => `${props.document.sourceId}:${props.actor.id}:${state.value.turn}`, () => { draft.value = undefined; notice.value = ''; });
@@ -102,6 +114,7 @@ function selectFeature(item: Equipment, action: EquipmentAction, index: number, 
   const move = duelistMove(item, action);
   if (move && (props.actor.kind !== 'mech' || (move === 'Deflect' && !pool.value))) return;
   const feature = importedAction(item, action, index);
+  if (feature.orator && props.actor.kind !== 'mech') return;
   if (move) {
     feature.detail = action.trigger || (unstoppable(move) ? 'Once per round, immediately after resolving a melee hit on your turn against the same target.' : '');
     if (unstoppable(move)) feature.id = move.toLowerCase();
@@ -136,8 +149,13 @@ function commit() {
   if (d.preparing) d.action.detail = `Trigger: ${d.trigger}`;
   const next = recordAction(state.value, props.actor, d.action, d.payment, d.weapons, d.options.slice(0, d.action.cost === 2 ? 2 : 1), warnings);
   draft.value = undefined;
-  if (d.move === 'Deflect') {
-    update(next, `Deflect · ${d.deflectDice}d6 spent. Apply Resistance manually on success.`, d.deflectDice);
+  if (d.action.orator) {
+    const move = d.action.orator;
+    update(next, `${move} recorded. Voice of Reason marked used.`, { kind: 'orator', move });
+    return;
+  }
+  if (d.move === 'Deflect' && d.deflectDice) {
+    update(next, `Deflect · ${d.deflectDice}d6 spent. Apply Resistance manually on success.`, { kind: 'deflect', dice: d.deflectDice });
     return;
   }
   if (d.move) {
@@ -249,14 +267,26 @@ function actionCheck() {
         <label v-else-if="draft.action.weapons">Attack action <select :value="draft.action.id" :disabled="!editable" @change="changeAttack(($event.target as HTMLSelectElement).value)"><option v-for="a in actions.filter(a => a.weapons)" :key="a.id" :value="a.id">{{ a.name }}</option><option value="overwatch">Overwatch</option></select></label>
         <label v-if="draft.preparing">Trigger <input v-model="draft.trigger" :disabled="!editable" maxlength="300" placeholder="When …, then …"></label>
         <div v-if="draft.action.weapons" class="weapon-choices"><div v-for="item in weapons" :key="item.key" class="weapon-choice"><div><strong>{{ item.name }}</strong><small>{{ equipmentClassification(item) }}{{ actor.kind === 'mech' && item.mount ? ` · ${item.mount}` : '' }}</small></div><select :aria-label="`${item.name} action role`" :disabled="!editable" :value="draft.weapons.find(w => w.key === item.key)?.auxiliary ? 'auxiliary' : draft.weapons.some(w => w.key === item.key) ? 'primary' : ''" @change="selectWeapon(item.key, $event)"><option value="">Not selected</option><option value="primary">Primary weapon</option><option v-if="actor.kind === 'mech'" value="auxiliary">Auxiliary follow-up</option></select></div><p v-if="!weapons.length">No weapon data is available in this loadout.</p></div>
-        <div v-if="draft.action.tech" class="tech-options"><label v-for="n in (draft.action.cost === 2 ? 2 : 1)" :key="n">Tech option {{ n }}<select v-model="draft.options[n - 1]" :disabled="!editable"><option v-for="option in tech" :key="option">{{ option }}</option></select></label><p class="action-hint">{{ actor.kind === 'npc' ? 'NPC Full Tech normally requires different options. Invade applies the NPC effect.' : 'Full Tech may repeat an option. Invade options are resolved using your imported rules.' }}</p></div>
-        <div v-if="draft.move !== 'Deflect' && !unstoppable(draft.move)" class="action-payment"><label>Use as<select v-model="draft.payment" :disabled="!editable"><option value="standard">Standard action</option><option value="free">Free · feature / ruling</option><option value="overcharge">Free · Overcharge</option><option value="reaction">Reaction</option><option value="protocol">Protocol</option></select></label><label v-if="draft.payment === 'standard'">Cost<select v-model.number="draft.action.cost" :disabled="!editable"><option :value="1">Quick action</option><option :value="2">Full action</option></select></label></div>
+        <div v-if="draft.action.tech" class="tech-options">
+          <div v-for="n in (draft.action.cost === 2 ? 2 : 1)" :key="n" class="tech-option">
+            <label>Tech option {{ n }}
+              <select v-model="draft.options[n - 1]" :disabled="!editable" :aria-describedby="`${techId}-tech-${n}`">
+                <option v-for="option in tech" :key="option">{{ option }}</option>
+              </select>
+            </label>
+            <p :id="`${techId}-tech-${n}`" class="tech-description" aria-live="polite">{{ techDescription(draft.options[n - 1], actor.kind) }}</p>
+          </div>
+          <p v-if="draft.action.cost === 2" class="action-hint">{{ actor.kind === 'npc' ? 'NPCs must choose two different options.' : 'You can choose the same option twice.' }}</p>
+        </div>
+        <p v-if="draft.action.orator" class="action-hint">Free Action · {{ oratorCostLabel }} · {{ document.oratorDice ?? 0 }} / 3 available · You must be able to communicate with the target.</p>
+        <div v-else-if="draft.move !== 'Deflect' && !unstoppable(draft.move)" class="action-payment"><label>Use as<select v-model="draft.payment" :disabled="!editable"><option value="standard">Standard action</option><option value="free">Free · feature / ruling</option><option value="overcharge">Free · Overcharge</option><option value="reaction">Reaction</option><option value="protocol">Protocol</option></select></label><label v-if="draft.payment === 'standard'">Cost<select v-model.number="draft.action.cost" :disabled="!editable"><option :value="1">Quick action</option><option :value="2">Full action</option></select></label></div>
         <ul v-if="selectedWarnings.length" class="action-warnings" aria-label="Action warnings"><li v-for="warning in selectedWarnings" :key="warning">{{ warning }}</li></ul>
         <div class="action-footer">
           <span v-if="draft.move === 'Deflect'" class="action-hint">Spends the selected dice and records a reaction. Undo does not refund dice.</span>
+          <span v-else-if="draft.action.orator" class="action-hint">Marks Voice of Reason used. Undo leaves the dice and checkbox unchanged.</span>
           <span v-else-if="draft.move" class="action-hint">Subtract one die manually on the Duelist card.</span>
           <span v-else class="action-hint">Warnings do not block actions. Apply costs and effects manually.</span>
-          <div><button @click="draft = undefined">Cancel</button><button class="primary" :class="{ 'reaction-button': draft.payment === 'reaction' }" :disabled="!editable || !ready" @click="commit">{{ draft.move === 'Deflect' ? 'Roll Deflect' : 'Begin ' + draft.action.name }}</button></div>
+          <div><button @click="draft = undefined">Cancel</button><button class="primary" :class="{ 'reaction-button': draft.payment === 'reaction' }" :disabled="!editable || !ready" @click="commit">{{ draft.action.orator ? 'Spend ' + oratorCostLabel : draft.move === 'Deflect' ? 'Roll Deflect' : 'Begin ' + draft.action.name }}</button></div>
         </div>
       </div>
       <div v-else-if="active && !state.prepared" class="action-selection" aria-label="Active action">
@@ -265,7 +295,8 @@ function actionCheck() {
         <p v-if="active.options.length">{{ active.options.join(' + ') }}</p>
         <button v-if="['ram', 'grapple', 'improvised-attack'].includes(active.action.id) || active.options.includes('Invade') || active.action.id === 'search' && actor.kind !== 'pilot'" :disabled="!editable" @click="actionCheck">Roll {{ active.options.includes('Invade') ? 'Invade' : active.action.name }}</button>
         <p v-if="active.action.id === 'stabilize'" class="action-hint">{{ actor.kind === 'npc' ? 'NPC Stabilize clears heat and Exposed and reloads Loading weapons. It does not restore HP or clear other conditions.' : 'Choose one: clear heat and Exposed, or spend a repair to restore HP. Also choose one: reload, clear burn, or clear an eligible condition from yourself or an adjacent ally.' }} Apply these choices using the resource and equipment controls.</p>
-        <p v-if="!active.weapons.length" class="action-hint">Use the rules on your sheet to resolve this action. Saves, target effects, damage, heat, limited uses and reloads remain manual.</p>
+        <p v-if="active.action.orator" class="action-hint">{{ active.action.detail }}</p>
+        <p v-else-if="!active.weapons.length" class="action-hint">Use the rules on your sheet to resolve this action. Saves, target effects, damage, heat, limited uses and reloads remain manual.</p>
         <ul v-if="active.warnings.length" class="action-warnings"><li v-for="warning in active.warnings" :key="warning">{{ warning }}</li></ul>
         <div class="action-footer"><span></span><button :disabled="!editable" @click="finish">Finish action</button></div>
       </div>
@@ -320,6 +351,11 @@ ul.action-warnings { padding-left: 30px; }
 .action-selection header span { font: 10px var(--mono); color: var(--muted); }
 .action-selection label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px; }
 .action-selection input { flex: 1; min-width: 120px; }
+.tech-options { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.tech-option { flex: 1 1 270px; min-width: 0; padding-left: 12px; border-left: 2px solid var(--line); }
+.tech-option label { margin-bottom: 6px; }
+.tech-description { margin: 0; font-size: 12px; line-height: 1.55; }
+.tech-options .action-hint { flex-basis: 100%; margin: 0; }
 .weapon-choice { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .weapon-choice > div { min-width: 0; overflow-wrap: anywhere; }
 .weapon-choice small { display: block; font-size: 11px; color: var(--muted); }

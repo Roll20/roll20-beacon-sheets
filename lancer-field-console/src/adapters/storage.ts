@@ -1,5 +1,6 @@
 import { normalizeCombat } from '../domain/combat';
 import { normalizeDuelist } from '../domain/duelist';
+import { normalizeOrator } from '../domain/orator';
 import { normalizeMeltdown, supportsMeltdown } from '../domain/status';
 import { clone, record, type SheetDocument } from '../domain/types';
 import { parseJSON } from '../domain/packs';
@@ -20,6 +21,7 @@ export function decodeDocument(value: unknown): SheetDocument | null {
     else delete state.meltdown;
   }
   normalizeDuelist(result);
+  normalizeOrator(result);
   if (result.combatActions !== undefined) result.combatActions = normalizeCombat(result.combatActions);
   return result;
 }

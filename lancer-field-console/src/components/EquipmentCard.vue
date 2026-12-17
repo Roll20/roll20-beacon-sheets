@@ -10,6 +10,7 @@ import { equipmentUsePools, spentUses, normalizeFrequencyUses } from '../domain/
 import UseCheckboxes from './UseCheckboxes.vue';
 import CriticalDamageControls from './CriticalDamageControls.vue';
 import { duelistMove, duelistRank } from '../domain/duelist';
+import { oratorMove, oratorRank } from '../domain/orator';
 const props = defineProps<{ item: Equipment; state?: ItemState; combat?: boolean; editable: boolean }>();
 const emit = defineEmits<{ paint: [item: Equipment]; action: [item: Equipment, action: EquipmentAction, index: number]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; update: [key: string, field: keyof ItemState, value: ItemState[keyof ItemState]] }>();
 const usePools = computed(() => equipmentUsePools(props.item));
@@ -19,7 +20,10 @@ function updateUses(pool: string, value: number) {
 }
 const sanitize = (value: string) => DOMPurify.sanitize(value, { ALLOWED_TAGS: ['b', 'strong', 'i', 'em', 'br', 'p', 'ul', 'ol', 'li', 'span'], ALLOWED_ATTR: [] });
 const html = computed(() => sanitize(props.item.description));
-const actions = computed(() => displayedActions(props.item).filter(action => !duelistMove(props.item, action)).map(action => ({ ...action, html: sanitize(action.description), triggerHtml: sanitize(action.trigger) })));
+const actions = computed(() => displayedActions(props.item).flatMap((action, index) => {
+  if (duelistMove(props.item, action) || oratorMove(props.item, action)) return [];
+  return [{ ...action, index, html: sanitize(action.description), triggerHtml: sanitize(action.trigger) }];
+}));
 const activations = computed(() => [...new Set(actions.value.map(a => a.activation).filter(Boolean))]);
 const tags = computed(() => displayedTags(props.item));
 const weapon = computed(() => ['weapons'].includes(props.item.category) || props.item.damage.length > 0 || props.item.attackBonus !== undefined || ['weapon', 'tech'].includes(String(props.item.data.type).toLowerCase()));
@@ -29,6 +33,7 @@ const weapon = computed(() => ['weapons'].includes(props.item.category) || props
     <div class="card-kicker"><span class="equipment-classification">{{ equipmentClassification(item) }}</span><span>{{ item.range }}</span></div>
     <div class="equipment-title"><span class="equipment-symbol" aria-hidden="true">{{ weapon ? '⌖' : '▧' }}</span><h3>{{ item.name }}</h3></div>
     <slot v-if="duelistRank(item)" name="duelist" />
+    <slot v-if="oratorRank(item)" name="orator" />
     <div v-if="activations.length" class="tags action-types" aria-label="Action types"><RulesBadge v-for="activation in activations" :key="activation" :badge="actionBadge(activation)" /></div>
     <div v-if="tags.length" class="tags"><RulesBadge v-for="(tag, index) in tags" :key="index" :badge="tag" /></div>
     <div v-if="weapon" class="weapon-actions">
@@ -41,9 +46,9 @@ const weapon = computed(() => ['weapons'].includes(props.item.category) || props
     <CriticalDamageControls :item="item" :disabled="!editable || !!state?.destroyed" />
     <details v-if="html" :open="!combat"><summary>Rules &amp; effects</summary><div class="rules-copy" v-html="html"></div></details>
     <section v-if="actions.length" class="equipment-actions" aria-label="Actions and reactions">
-      <div v-for="(action, index) in actions" :key="index" class="equipment-action">
+      <div v-for="action in actions" :key="action.index" class="equipment-action">
         <div v-if="actions.length > 1 || action.name !== item.name" class="action-heading"><h4>{{ action.name }}</h4><RulesBadge v-if="action.activation" :badge="actionBadge(action.activation)" /></div>
-        <button v-if="combat && action.activation.toLowerCase() !== 'passive'" class="use-feature" :class="{ 'reaction-button': action.activation.toLowerCase() === 'reaction' }" :disabled="!editable" @click="emit('action', item, action, index)">Use {{ action.name || item.name }}</button>
+        <button v-if="combat && action.activation.toLowerCase() !== 'passive'" class="use-feature" :class="{ 'reaction-button': action.activation.toLowerCase() === 'reaction' }" :disabled="!editable" @click="emit('action', item, action, action.index)">Use {{ action.name || item.name }}</button>
         <p v-if="action.frequency" class="action-frequency"><b>Frequency:</b> {{ action.frequency }}</p>
         <div v-if="action.triggerHtml" class="action-trigger"><b>Trigger:</b> <span v-html="action.triggerHtml"></span></div>
         <details v-if="action.html" :open="!combat"><summary>Effect</summary><div class="rules-copy" v-html="action.html"></div></details>
