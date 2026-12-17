@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { baseActions } from '../src/domain/combat';
-import { actionRules } from '../src/domain/actionRules';
+import { actionRules, techDescription } from '../src/domain/actionRules';
 import { missingRule } from '../src/domain/tags';
 
 describe('combat action rules', () => {
@@ -18,6 +18,14 @@ describe('combat action rules', () => {
     expect(rule('pilot', 'search')).toContain('RANGE 5');
     expect(rule('mech', 'search')).toContain('SENSORS');
     expect(rule('pilot', 'reload')).toContain('Pilot Weapon');
+  });
+  it('describes the selected tech option with the correct effects for the actor', () => {
+    expect(techDescription('Lock On', 'mech')).toContain('+1 Accuracy');
+    expect(techDescription('Scan', 'mech')).toContain('one hidden fact');
+    expect(techDescription('Bolster', 'mech')).toContain('+2 Accuracy');
+    expect(techDescription('Invade', 'mech')).toMatch(/Tech Attack.*2 Heat.*Fragment Signal.*Impaired and Slowed/);
+    expect(techDescription('Invade', 'npc')).toMatch(/Systems.*2 Heat.*Impaired/);
+    expect(techDescription('Invade', 'npc')).not.toMatch(/Fragment Signal|Slowed/);
   });
   it('labels utility actions correctly and includes triggers, heat and NPC Overwatch timing', () => {
     const overcharge = actionRules({ id: 'overcharge', name: 'Overcharge', cost: 0, payment: 'free' }, 'mech').description;

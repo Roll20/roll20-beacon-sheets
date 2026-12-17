@@ -22,6 +22,53 @@ describe('native v3 imports', () => {
     expect(d!.triggers[0].bonus).toBe(2);
     expect(d!.state[d!.actors[1].id].resources.corePower.current).toBe(1);
   });
+  it('uses assigned Agility when the active mech snapshot still reflects the previous rank', () => {
+    const raw = pilot(); raw.level = 2; raw.mechSkills = [0, 4, 0, 0];
+    raw.stats.max.agi = 0;
+    const mech = raw.mechs[0];
+    mech.loadouts[0].systems[0].data.bonuses = [{ id: 'hp', val: 2 }];
+    Object.assign(mech.stats.max, { hull: 0, agi: 3, evasion: 11, speed: 5, hp: 13, repairCapacity: 5 });
+    Object.assign(mech.stats.current, { agi: 3, evasion: 11, speed: 5, hp: 9 });
+    const { document: d, issues } = build(raw);
+    expect(issues).toEqual([]);
+    expect(d!.actors[0].stats).toMatchObject({ agi: 0, evasion: 10, speed: 4 });
+    expect(d!.actors[1].stats).toMatchObject({ agi: 4, evasion: 12, speed: 6, hp: 13 });
+    expect(d!.state[mech.id].resources.hp).toEqual({ current: 9, max: 13 });
+  });
+  it('updates only stale derived stats, keeping bonuses, overrides and already current values', () => {
+    const raw = pilot(); raw.mechSkills = [2, 4, 0, 0];
+    const mech = raw.mechs[0];
+    mech.loadouts[0].systems[0].data.bonuses = [{ id: 'evade', val: 2 }, { id: 'speed', val: 5, replace: true }];
+    Object.assign(mech.stats.max, { agi: 3, evasion: 13, speed: 5, sensorRange: 15 });
+    expect(build(raw).document!.actors[1].stats).toMatchObject({ agi: 4, evasion: 14, speed: 5, sensorRange: 15 });
+    mech.loadouts[0].systems[0].data.bonuses = [];
+    Object.assign(mech.stats.max, { evasion: 12, speed: 8 });
+    expect(build(raw).document!.actors[1].stats).toMatchObject({ agi: 4, evasion: 12, speed: 8 });
+  });
+  it('distinguishes a respec to zero from absent or invalid skill data and respects direct skill bonuses', () => {
+    const raw = pilot(), mech = raw.mechs[0];
+    Object.assign(mech.stats.max, { agi: 2, evasion: 10, speed: 5 });
+    expect(build(raw).document!.actors[1].stats).toMatchObject({ agi: 0, evasion: 8, speed: 4 });
+    for (const skills of [undefined, [2], [2, null], [2, 'bad']]) {
+      raw.mechSkills = skills;
+      expect(build(raw).document!.actors[1].stats).toMatchObject({ agi: 2, evasion: 10, speed: 5 });
+    }
+    raw.mechSkills = [2, 1, 0, 0];
+    mech.loadouts[0].systems[0].data.bonuses = [{ id: 'agility', val: 1 }];
+    expect(build(raw).document!.actors[1].stats).toMatchObject({ agi: 2, evasion: 10, speed: 5 });
+  });
+  it('refreshes other stale mech skills without resetting tracked resources on reimport', () => {
+    const raw = pilot(), mech = raw.mechs[0];
+    mech.stats.max.limitedBonus = 0;
+    const previous = build(raw).document!;
+    previous.state[mech.id].resources.hp.current = 7;
+    raw.mechSkills = [4, 0, 2, 2];
+    const next = reimport(build(raw).document!, previous);
+    expect(next.actors[1].stats).toMatchObject({
+      hull: 4, hp: 18, repairCapacity: 7, sys: 2, edef: 10, techAttack: 2, sp: 7, eng: 2, heatcap: 8, limitedBonus: 1,
+    });
+    expect(next.state[mech.id].resources.hp).toEqual({ current: 7, max: 18 });
+  });
   it('calculates core frame + HASE + grit without a combat snapshot', () => {
     const raw = pilot(); raw.level = 3; raw.mechSkills = [2, 2, 2, 2]; delete raw.mechs[0].stats;
     const { document: d, issues } = build(raw);

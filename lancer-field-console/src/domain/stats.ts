@@ -34,17 +34,54 @@ function applyBonuses(base: Record<string, number>, content: Json[], kind: strin
   return result;
 }
 
+function mechBase(f: Record<string, number>, grit: number, [hull = 0, agi = 0, sys = 0, eng = 0]: number[]): Record<string, number> {
+  return {
+    ...f, hull, agi, sys, eng, armor: number(f.armor), size: number(f.size, 1),
+    structure: number(f.structure, 4), stress: number(f.stress, 4),
+    attackBonus: grit, saveTarget: number(f.saveTarget, 10) + grit,
+    hp: number(f.hp) + grit + 2 * hull, repairCapacity: number(f.repairCapacity) + Math.floor(hull / 2),
+    speed: number(f.speed) + Math.floor(agi / 2), evasion: number(f.evasion) + agi,
+    edef: number(f.edef) + sys, techAttack: number(f.techAttack) + sys, sp: number(f.sp) + grit + Math.floor(sys / 2),
+    heatcap: number(f.heatcap ?? f.heat) + eng, limitedBonus: Math.floor(eng / 2),
+  };
+}
+
 export function calculateStats(kind: string, raw: Json, baseData: Json, pilot: Json, content: Json[], tier: number, snapshotAllowed: boolean, issues: Issue[]): { stats: Record<string, number>; source: string } {
-  const hase = array(pilot.mechSkills).map(x => number(x));
+  const skills = array(pilot.mechSkills);
+  const hase = skills.map(x => number(x));
   const [hull = 0, agi = 0, sys = 0, eng = 0] = hase;
   const grit = Math.ceil(number(pilot.level) / 2);
   const f = numericStats(record(baseData.stats), tier);
   let base: Record<string, number>;
   if (kind === 'pilot') base = { hp: 6 + grit, armor: 0, speed: 4, evasion: 10, edef: 10, attackBonus: grit, techAttack: 0, grit, hull, agi, sys, eng, limitedBonus: Math.floor(eng / 2) };
-  else if (kind === 'mech') base = { ...f, hp: number(f.hp) + grit + 2 * hull, armor: number(f.armor), speed: number(f.speed) + Math.floor(agi / 2), evasion: number(f.evasion) + agi, edef: number(f.edef) + sys, heatcap: number(f.heatcap ?? f.heat) + eng, repairCapacity: number(f.repairCapacity) + Math.floor(hull / 2), sp: number(f.sp) + grit + Math.floor(sys / 2), attackBonus: grit, techAttack: number(f.techAttack) + sys, saveTarget: number(f.saveTarget, 10) + grit, structure: number(f.structure, 4), stress: number(f.stress, 4), hull, agi, sys, eng, size: number(f.size, 1), limitedBonus: Math.floor(eng / 2) };
+  else if (kind === 'mech') base = mechBase(f, grit, hase);
   else base = { ...f, activations: number(f.activations, 1), structure: number(f.structure, 1), stress: number(f.stress, 1), size: number(f.size, 1), attackBonus: number(f.attackBonus), techAttack: number(f.techAttack, number(f.sys)), limitedBonus: 0 };
   const snapshot = numericStats(record(record(combatData(raw).stats).max));
-  if (snapshotAllowed && number(snapshot.hp) > 0) return { stats: { ...base, ...snapshot }, source: 'COMP/CON exported stat snapshot' };
+  if (snapshotAllowed && number(snapshot.hp) > 0) {
+    const stats = { ...base, ...snapshot };
+    const source = 'COMP/CON exported stat snapshot';
+    if (kind !== 'mech') return { stats, source };
+
+    // COMP/CON can save new pilot skill allocations alongside an older mech snapshot.
+    // A direct skill modifier can also explain a difference, so keep that resolved value.
+    const keys = ['hull', 'agi', 'sys', 'eng'];
+    const oldSkills = keys.map((key, i) => {
+      const assigned = number(skills[i], NaN);
+      if (!Number.isInteger(assigned) || assigned < 0 || stats[key] === base[key]) return base[key];
+      const modified = content.some(entry => array(entry.bonuses).some(b => statKey(b?.id) === key));
+      return modified ? base[key] : stats[key];
+    });
+    if (oldSkills.every((value, i) => value === base[keys[i]])) return { stats, source };
+
+    // Only replace values explained by the old allocation. This leaves custom
+    // stats and values that already reflect the new ranks untouched.
+    const before = applyBonuses(mechBase(f, grit, oldSkills), content, kind, tier, []);
+    const after = applyBonuses(base, content, kind, tier, []);
+    for (const key of Object.keys(before)) {
+      if (before[key] !== after[key] && snapshot[key] === before[key]) stats[key] = after[key];
+    }
+    return { stats, source: source + ' with updated pilot mech skills' };
+  }
   const stats = applyBonuses(base, content, kind, tier, issues);
   issues.push({ severity: 'warning', message: `${raw.name || kind}: using calculated base statistics and numeric bonuses; verify these against COMP/CON before play.` });
   return { stats, source: 'Calculated base + unconditional numeric bonuses' };

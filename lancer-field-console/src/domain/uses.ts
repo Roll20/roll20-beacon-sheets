@@ -1,5 +1,6 @@
 import { displayedActions } from './actions';
 import { isCustomPaintJob } from './equipment';
+import { oratorMove } from './orator';
 import { record, type Equipment, type ItemState } from './types';
 
 export interface UsePool { key: string; label: string; capacity: number }
@@ -26,6 +27,7 @@ export function equipmentUsePools(item: Equipment): UsePool[] {
   };
   add('', root);
   for (const action of displayedActions(item)) {
+    if (oratorMove(item, action)) continue; // All Voice of Reason options share one checkbox.
     const frequency = parseFrequency(action.frequency);
     // The parent frequency is a shared restriction, including when inherited
     // by several alternative actions. Do not give each option extra uses.

@@ -23,6 +23,15 @@ try {
   const action = name => consoleUI.locator('.combat-action').filter({ has: page.locator('strong', { hasText: new RegExp('^' + name + '$') }) });
   const draft = consoleUI.locator('[aria-label="Guided action selection"]');
   const active = consoleUI.locator('[aria-label="Active action"]');
+  const techOption = n => draft.getByLabel(`Tech option ${n}`);
+  const expectTech = async (n, name, effect) => {
+    const description = draft.locator('.tech-options .tech-description').nth(n - 1);
+    await expect(techOption(n)).toHaveValue(name);
+    await expect(description).toBeVisible();
+    await expect(description).toContainText(name);
+    await expect(description).toContainText(effect);
+    await expect(techOption(n)).toHaveAttribute('aria-describedby', await description.getAttribute('id'));
+  };
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('lancer-beacon.v1')));
   await load(doc);
   const heading = consoleUI.locator('.section-heading');
@@ -134,11 +143,23 @@ try {
   await expect(consoleUI.locator('.action-selected')).toHaveCount(0);
   await action('Quick Tech').click();
   await expect(action('Quick Tech')).toHaveAttribute('aria-pressed', 'true');
+  await expect(draft.locator('.tech-description')).toHaveCount(1);
+  await expectTech(1, 'Lock On', /accuracy/i);
   await button('Begin Quick Tech').click();
   await expect(consoleUI.locator('.action-selected')).toHaveCount(0);
   await action('Full Tech').click();
   await expect(action('Full Tech')).toHaveAttribute('aria-pressed', 'true');
   await expect(action('Full Tech')).toContainText('⚠ Budget spent');
+  // Each description follows its own dropdown, without spending another action.
+  await expectTech(1, 'Lock On', /sensor/i);
+  await expectTech(2, 'Scan', /\bHP\b/i);
+  await techOption(1).selectOption('Bolster');
+  await expectTech(1, 'Bolster', /accuracy/i);
+  await expectTech(2, 'Scan', /\bHP\b/i);
+  await techOption(2).selectOption('Invade');
+  await expectTech(1, 'Bolster', /accuracy/i);
+  await expectTech(2, 'Invade', /2 heat/i);
+  expect((await stored()).combatActions.entries).toHaveLength(1);
   await consoleUI.locator('.start-turn').click();
   await expect(consoleUI.locator('.action-selected')).toHaveCount(0);
   await action('Skirmish').click();
@@ -245,7 +266,11 @@ try {
   await expect(consoleUI).toContainText('2 activations per round');
   await expect(button('Turn Started')).toBeVisible();
   await action('Full Tech').click();
-  await consoleUI.getByLabel('Tech option 1').selectOption('Invade');
+  await expectTech(1, 'Lock On', /sensor/i);
+  await expectTech(2, 'Invade', /impaired/i);
+  await techOption(1).selectOption('Invade');
+  await expectTech(1, 'Invade', /impaired/i);
+  await expectTech(2, 'Invade', /impaired/i);
   await expect(consoleUI.locator('.action-warnings')).toContainText('two different');
   await button('Begin Full Tech').click();
   await button('Roll Invade').click();

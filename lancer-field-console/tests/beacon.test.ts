@@ -2,6 +2,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { pilotExample } from '../src/data/examples';
 import { readCharacter, importCharacter } from '../src/domain/importer';
 import { sourcedCheck } from '../src/domain/rolls';
+import { spendOratorDice } from '../src/domain/orator';
 import { LocalAttackHistory, damageChoice } from '../src/domain/critical';
 const harness = vi.hoisted(() => ({ config: null as any, dispatch: { update: vi.fn(), roll: vi.fn(), post: vi.fn() } }));
 vi.mock('@roll20-official/beacon-sdk', () => ({ initRelay: async (config: any) => {
@@ -13,6 +14,29 @@ import { connectBeacon } from '../src/adapters/beacon';
 const doc = () => importCharacter(readCharacter(JSON.stringify(pilotExample)), [], { mechIndex: 0, loadoutIndex: 0, choices: {} }).document!;
 describe('Beacon boundary (mock host, not live Roll20)', () => {
   beforeEach(() => vi.clearAllMocks());
+  it('shares Orator spending and manual corrections between player and GM without rolling', async () => {
+    const raw = readCharacter(JSON.stringify(pilotExample));
+    raw.talents = [{ id: 'mf_orator', rank: 3, data: { id: 'mf_orator', name: 'Orator', ranks: [{}, {}, {}] } }];
+    const sheet = importCharacter(raw, [], { mechIndex: 0, loadoutIndex: 0, choices: {} }).document!;
+    const onPlayer = vi.fn(), onGM = vi.fn();
+    const player = await connectBeacon({ load: onPlayer, permissions: vi.fn(), error: vi.fn() });
+    const playerRelay = harness.config;
+    const gm = await connectBeacon({ load: onGM, permissions: vi.fn(), error: vi.fn() });
+    const gmRelay = harness.config;
+    gmRelay.handlers.onSettingsChange({ settings: { gm: true, owned: false } });
+    expect(spendOratorDice(sheet, 'Investigate')).toBe(true);
+    await player.save(sheet);
+    gmRelay.handlers.onChange(harness.dispatch.update.mock.lastCall![0]);
+    const received = onGM.mock.lastCall![0];
+    expect(received).toMatchObject({ oratorDice: 0, voiceOfReasonUsed: true });
+    received.oratorDice = 1;
+    received.voiceOfReasonUsed = false;
+    await gm.save(received);
+    playerRelay.handlers.onChange(harness.dispatch.update.mock.lastCall![0]);
+    expect(onPlayer.mock.lastCall![0].oratorDice).toBe(1);
+    expect(onPlayer.mock.lastCall![0].voiceOfReasonUsed).toBeFalsy();
+    expect(harness.dispatch.roll).not.toHaveBeenCalled();
+  });
   it('syncs only manually saved meltdown state between GM and player and preserves it on token edits', async () => {
     const onLoad = vi.fn(), onGM = vi.fn();
     const player = await connectBeacon({ load: onLoad, permissions: vi.fn(), error: vi.fn() });

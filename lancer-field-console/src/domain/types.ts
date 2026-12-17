@@ -29,6 +29,8 @@ export interface Actor {
 export interface SheetDocument {
   blademasterDice?: number;
   unstoppableUsed?: boolean;
+  oratorDice?: number;
+  voiceOfReasonUsed?: boolean;
   combatActions?: CombatTracker;
   ruleItems?: Record<string, ItemState>;
   schemaVersion: 1; sourceId: string; importedAt: string; name: string; callsign: string;

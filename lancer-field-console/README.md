@@ -81,6 +81,12 @@ With your mech selected, choose **Deflect**, select how many dice to spend, and 
 
 The pool starts at the saved COMP/CON counter when available, otherwise zero. Matching reimports and backups preserve the tracker. Existing sheets with the Duelist talent and rank already recorded can use these controls after refreshing.
 
+**Orator** adds a shared dice tracker at Rank 2. **Reset for combat** gives you one die at Rank 2 or two at Rank 3 and unchecks **Voice of Reason used**. Add one die with **+** at the end of a turn when you neither attacked nor forced a hostile character to make a save. Both ranks can hold up to three dice. Use **−** to correct the count or **Clear dice** at scene end.
+
+With your mech selected, choose **Encourage** (1 die), **Investigate** (2), **Cast Doubt** (2) or, at Rank 3, **Demoralize** (3). Confirm **Spend** to record a free action, deduct the dice and mark the shared once-per-round checkbox. You need enough dice to confirm. A second use in the same round displays a warning. Uncheck the box manually next round. **Convincing Rhetoric** has its own reaction tracker. Resolve effects manually, including the ally's +1 Accuracy on the Systems check for Encourage.
+
+Cancel spends nothing. Turn controls and Undo leave the dice and checkbox unchanged. Imports use the saved Orator counter if present, otherwise the starting count. Matching reimports and backups preserve both trackers. Refresh an existing Orator sheet to get the controls. Any previously checked Voice of Reason option counts as a shared use.
+
 Run `node scripts/combat-smoke.mjs` for the isolated player/NPC browser checks. Set `UPDATE_PREVIEW=1` only when intentionally regenerating the published screenshot with `scripts/smoke.mjs`.
 
 Field Console chat cards retain the original Beacon roll's message ID so Roll20 can associate its 3D dice with the card. Enable **3D Dice** in Roll20's settings, and optionally **Automatically Roll 3D Dice**. Standard d20/d6 rolls are supported by Roll20's visual dice; a native d3 animation is not expected. Cards show individual reported faces as chips, signed modifiers, and discarded keep-highest dice when the returned group is complete. Missing or ambiguous dice data is labeled; the sheet never invents missing faces or reroll history. Roll20's returned total remains authoritative. These changes require no character reimport. Live animation and multiplayer visibility still need sandbox verification.
@@ -99,7 +105,7 @@ Zoom supports values below 1× to show more of the image. **Fit full image** cen
 
 ## Calculation boundaries
 
-- Native exported maximum-stat snapshots are preferred for the exported active loadout. They preserve COMP/CON's resolved build and homebrew calculations at export time; re-export after changes in COMP/CON.
+- The importer uses COMP/CON's saved maximum stats for the active loadout. If a mech's saved skills disagree with the pilot's assigned points, it uses the pilot's allocation unless a bonus modifies that skill directly. It updates dependent stats only when they match the old allocation with known bonuses. Reimport the character to refresh an existing sheet.
 - If the snapshot is absent, another loadout is selected, or an embedded definition is replaced by a conflicting pack definition, the importer calculates core pilot/mech values or NPC tier values plus supported unconditional numeric bonuses. It flags the result for verification.
 - Conditional/expression bonuses are not executed. If they affect fallback calculations, warnings identify them. **Import details → Correct statistics manually** provides an explicit correction route. Reimport replaces these stat corrections.
 - LCP library files and `license_*`, `npcc_*`, and `npct_*` collections are supported for the imported entities. This is not an LCP content manager or a complete expansion/homebrew interpreter. Custom scripted effects, Eidolons, deployable actors, bond advancement, and encounter automation are not implemented.
@@ -147,6 +153,7 @@ node scripts/damage-smoke.mjs
 node scripts/overheat-smoke.mjs
 node scripts/steady-aim-smoke.mjs
 node scripts/duelist-smoke.mjs
+node scripts/orator-smoke.mjs
 node scripts/critical-smoke.mjs
 node scripts/check-release.mjs
 ```

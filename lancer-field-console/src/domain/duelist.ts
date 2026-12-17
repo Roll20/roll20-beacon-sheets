@@ -1,4 +1,5 @@
-import { array, record, type Equipment, type EquipmentAction, type Json, type SheetDocument } from './types';
+import { validPool } from './talentDice';
+import type { Equipment, EquipmentAction, SheetDocument } from './types';
 
 export function duelistRank(item: Equipment) {
   if (item?.category !== 'talents' || item.id !== 't_duelist') return 0;
@@ -7,18 +8,6 @@ export function duelistRank(item: Equipment) {
 
 export function learnedDuelist(doc: SheetDocument) {
   return doc.kind === 'pilot' ? doc.rules.find(duelistRank) : undefined;
-}
-
-export function validPool(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 3;
-}
-
-export function importedDice(pilot: Json, mech?: Json): number {
-  for (const owner of [pilot, mech]) {
-    const saved = array(record(owner?.counters).counter_data).find(c => c?.id === 'ctr_duelist' && validPool(c.val));
-    if (saved) return saved.val;
-  }
-  return 0;
 }
 
 export function normalizeDuelist(doc: SheetDocument) {

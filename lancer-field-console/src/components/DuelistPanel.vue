@@ -4,6 +4,7 @@ import { displayedActions } from '../domain/actions';
 import { duelistMove, duelistRank, unstoppable } from '../domain/duelist';
 import type { Equipment, EquipmentAction } from '../domain/types';
 import RulesBadge from './RulesBadge.vue';
+import TalentDicePool from './TalentDicePool.vue';
 
 const props = defineProps<{ item: Equipment; dice: number; used: boolean; editable: boolean; canAct: boolean }>();
 const emit = defineEmits<{
@@ -21,17 +22,7 @@ const choices = computed(() => displayedActions(props.item).flatMap((action, ind
 </script>
 
 <template>
-  <section class="duelist" aria-label="Blademaster Dice">
-    <header><b>BLADEMASTER DICE</b><output aria-label="Blademaster dice available">{{ dice }} / 3</output></header>
-    <div class="pool">
-      <button aria-label="Remove Blademaster die" :disabled="!editable || !dice" @click="emit('dice', dice - 1)">−</button>
-      <svg v-for="n in 3" :key="n" viewBox="0 0 24 24" aria-hidden="true" :class="{ filled: n <= dice }">
-        <rect x="1" y="1" width="22" height="22" rx="4" />
-        <circle v-for="(p, i) in [[7,7],[17,7],[12,12],[7,17],[17,17]]" :key="i" :cx="p[0]" :cy="p[1]" r="1.8" />
-      </svg>
-      <button aria-label="Add Blademaster die" :disabled="!editable || dice >= 3" @click="emit('dice', dice + 1)">+</button>
-      <button class="clear" :disabled="!editable || !dice" @click="emit('dice', 0)">Clear dice</button>
-    </div>
+  <TalentDicePool class="duelist" name="Blademaster" :dice="dice" :editable="editable" @dice="emit('dice', $event)">
     <p>Gain 1 on a Main Melee hit once per round. Clear at scene end. Only Deflect spends dice automatically.</p>
     <template v-for="{ action, index, move, badge } in choices" :key="move">
       <label v-if="move === 'Ram' && duelistRank(item) === 3" class="unstoppable">
@@ -54,20 +45,11 @@ const choices = computed(() => displayedActions(props.item).flatMap((action, ind
       </RulesBadge>
     </template>
     <p v-if="!canAct">Select a mech to use Duelist abilities.</p>
-  </section>
+  </TalentDicePool>
 </template>
 
 <style scoped>
-.duelist { margin-top: 14px; padding: 12px; background: var(--paper); border: 1px solid var(--line); }
-header, .pool, .move, .unstoppable { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-header { justify-content: space-between; font: 12px var(--mono); letter-spacing: .6px; }
-output { font-weight: 700; }
-.pool { margin: 10px 0; }
-.pool button { padding: 4px; min-width: 30px; min-height: 30px; font-size: 17px; }
-.pool .clear { margin-left: auto; font-size: 11px; padding-inline: 8px; }
-svg { width: 23px; fill: none; stroke: var(--muted); opacity: .4; }
-svg.filled { fill: currentColor; stroke: none; opacity: 1; }
-circle { fill: var(--paper); stroke: none; }
+.move, .unstoppable { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 p { color: var(--muted); font: 11px/1.6 Inter, sans-serif; margin: 8px 0; }
 .move { padding-top: 6px; }
 .move button:first-child { flex: 1; text-align: left; padding: 8px; min-width: 74px; }
