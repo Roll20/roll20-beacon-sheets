@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, nextTick, provide, reactive } from 'vue';
 import EquipmentCard from './components/EquipmentCard.vue';
+import CoreSystemCard from './components/CoreSystemCard.vue';
 import DuelistPanel from './components/DuelistPanel.vue';
 import { duelistRank, learnedDuelist } from './domain/duelist';
 import OratorPanel from './components/OratorPanel.vue';
@@ -11,7 +12,9 @@ import ActorStatusPill from './components/ActorStatusPill.vue';
 import { heatLevel, normalizeMeltdown, supportsMeltdown } from './domain/status';
 import EquipmentLoadout from './components/EquipmentLoadout.vue';
 import { damageOptions } from './domain/equipment';
+import { profiledActor, spinSlowed } from './domain/spinUp';
 import CombatConsole from './components/CombatConsole.vue';
+import { spinPanelKey } from './components/spinPanel';
 import DamageConsole from './components/DamageConsole.vue';
 import type { DamageRollContext, OutcomeContext } from './domain/damage';
 import { LocalAttackHistory, damageChoice, damageSummary, emptyAttackHistory, isCriticalAttack, type AttackContext, type DamageContext } from './domain/critical';
@@ -36,6 +39,7 @@ import { pilotExample, npcExample } from './data/examples';
 
 const offline = __OFFLINE__;
 const combatConsole = ref<InstanceType<typeof CombatConsole>>();
+provide(spinPanelKey, computed(() => combatConsole.value?.spinPanel));
 const theme = ref('dark');
 const document = ref<SheetDocument | null>(null), actorId = ref(''), view = ref('Character');
 const editable = ref(offline), gm = ref(offline), ready = ref(offline);
@@ -50,6 +54,10 @@ let host: Awaited<ReturnType<typeof connectBeacon>> | undefined;
 let saving: Promise<void> = Promise.resolve();
 let saveCounter = 0;
 const actor = computed(() => document.value?.actors.find(a => a.id === actorId.value) || document.value?.actors.at(-1));
+const equippedActor = computed(() => actor.value && profiledActor(actor.value, document.value?.combatActions));
+const corePowers = computed(() => document.value?.rules.filter(item => item.category === 'core_system') ?? []);
+const otherRules = computed(() => document.value?.rules.filter(item => item.category !== 'core_system') ?? []);
+const spinning = computed(() => actor.value && spinSlowed(actor.value, document.value?.combatActions));
 const manufacturer = computed(() => (actor.value?.kind === 'pilot' ? document.value?.actors.find(a => a.kind === 'mech') : actor.value)?.manufacturer);
 const sectionScope = computed<SectionScope>(() => [document.value?.sourceId || '', actor.value?.id || '', view.value]);
 const combat = computed(() => actor.value ? document.value?.state[actor.value.id] : undefined);
@@ -58,7 +66,7 @@ const heatLabels = { normal: 'CAPACITY', 'danger-zone': 'DANGER ZONE', 'at-cap':
 const conditions = computed(() => actor.value && combat.value ? effectiveConditions(combat.value.conditions, document.value?.combatActions, actor.value) : []);
 const aiming = computed(() => !!actor.value && steadyAimActive(document.value?.combatActions, actor.value));
 const attackHistory = reactive(new LocalAttackHistory());
-const attackScope = computed(() => JSON.stringify([document.value?.sourceId, document.value?.importedAt, document.value?.combatActions?.turn ?? 1, document.value?.combatActions?.activeEntry ?? null]));
+const attackScope = computed(() => JSON.stringify([document.value?.sourceId, document.value?.importedAt, document.value?.combatActions?.turn ?? 1, document.value?.combatActions?.activeEntry ?? null, document.value?.combatActions?.spinModes]));
 watch(attackScope, scope => attackHistory.reset(scope), { immediate: true, flush: 'sync' });
 provide(criticalControlsKey, {
   state: item => actor.value ? attackHistory.get(actor.value.id, item.key) : emptyAttackHistory(),
@@ -188,6 +196,9 @@ function itemState(key: string, field: keyof ItemState, value: ItemState[keyof I
   else state[field] = Boolean(value);
   save();
 }
+function ruleState(key: string, field: keyof ItemState, value: ItemState[keyof ItemState]) {
+  itemState(key, field, value, true);
+}
 function condition(name: string) {
   if (!combat.value || !editable.value || !name.trim()) return;
   const i = combat.value.conditions.indexOf(name); if (i >= 0) combat.value.conditions.splice(i, 1); else combat.value.conditions.push(name.slice(0, 80)); newCondition.value = ''; save();
@@ -266,7 +277,7 @@ async function chooseAttack(item: Equipment) {
 }
 async function chooseFeature(item: Equipment, action: EquipmentAction, index: number, dice?: number) {
   if (!editable.value || rolling.value) return;
-  view.value = 'Combat'; await nextTick(); combatConsole.value?.selectFeature(item, action, index, dice);
+  view.value = 'Combat'; await nextTick(); combatConsole.value?.selectFeature(item, action, index, dice, true);
 }
 async function attack(item: Equipment) {
   const owner = actor.value;
@@ -341,7 +352,7 @@ function correctStat(key: string, event: Event) {
           <div class="roll-controls"><label>Accuracy <input v-model.number="accuracy" type="number" min="0" max="20"></label><label>Difficulty <input v-model.number="difficulty" type="number" min="0" max="20"></label><label>Modifier <input v-model.number="modifier" type="number" min="-100" max="100"></label><label><input v-model="overkill" type="checkbox"> Overkill</label><label v-if="document.kind === 'npc' || gm"><input v-model="whisper" type="checkbox"> Whisper GM</label></div>
           <p class="control-hint">Guided actions track action costs. Apply damage and situational effects manually.</p>
 
-          <CombatConsole v-if="view === 'Combat'" ref="combatConsole" :scope="sectionScope" :actor="actor" :document="document" :items="combat.items" :conditions="conditions" :editable="editable && !rolling" @change="updateCombatActions" @attack="attack" @damage="damage" @check="check" />
+          <CombatConsole v-if="view === 'Combat'" ref="combatConsole" :scope="sectionScope" :actor="equippedActor ?? actor" :document="document" :items="combat.items" :conditions="conditions" :editable="editable && !rolling" @change="updateCombatActions" @attack="attack" @damage="damage" @check="check" />
 
           <div v-if="view === 'Combat'" class="combat-panel">
             <CollapsibleSection :scope="sectionScope" section-id="combat-state" title="COMBAT STATE" meta="MANUAL TRACKING">
@@ -360,16 +371,21 @@ function correctStat(key: string, event: Event) {
             <DamageConsole :key="`${document.sourceId}:${actor.id}:${document.importedAt}`" :scope="sectionScope" :actor="actor" :resources="combat.resources"
               :editable="editable" :busy="rolling" :roll-check="damageCheck" :meltdown="combat.meltdown" :roll-countdown="gm ? rollCountdown : undefined"
               @meltdown="updateMeltdown" />
-            <CollapsibleSection :scope="sectionScope" section-id="conditions" title="CONDITIONS &amp; STATUS"><div class="conditions"><ConditionButton v-for="c in [...new Set([...conditionOptions, ...combat.conditions])]" :key="c" :name="c" :applied="combat.conditions.includes(c)" :automatic-source="aiming && c === 'Immobilized' ? 'Steady Aim' : undefined" :editable="editable" @toggle="condition(c)" /></div><form class="custom-condition" @submit.prevent="condition(newCondition)"><input v-model="newCondition" aria-label="Custom condition" placeholder="Add a custom condition" maxlength="80"><button :disabled="!editable || !newCondition.trim()">Add</button></form>
+            <CollapsibleSection :scope="sectionScope" section-id="conditions" title="CONDITIONS &amp; STATUS"><div class="conditions"><ConditionButton v-for="c in [...new Set([...conditionOptions, ...combat.conditions])]" :key="c" :name="c" :applied="combat.conditions.includes(c)" :automatic-source="aiming && c === 'Immobilized' ? 'Steady Aim' : spinning && c === 'Slowed' ? 'Spin-Up' : undefined" :editable="editable" @toggle="condition(c)" /></div><form class="custom-condition" @submit.prevent="condition(newCondition)"><input v-model="newCondition" aria-label="Custom condition" placeholder="Add a custom condition" maxlength="80"><button :disabled="!editable || !newCondition.trim()">Add</button></form>
             </CollapsibleSection>
           </div>
 
           <CollapsibleSection :scope="sectionScope" section-id="checks" class="checks-section" :title="actor.kind === 'pilot' ? 'PILOT CHECKS' : 'MECH SKILLS & SAVES'" meta="ROLL D20"><div v-if="actor.kind === 'pilot'" class="check-grid"><button v-for="t in document.triggers" :key="t.name" :disabled="!editable || rolling" :title="t.description" @click="check(t.name, t.bonus)">{{ t.name }} <b>+{{ t.bonus }}</b></button></div><div v-else class="check-grid"><div v-for="k in ['hull', 'agi', 'sys', 'eng']" :key="k" class="hase"><span>{{ statLabels[k] }}</span><strong>{{ actor.stats[k] >= 0 ? '+' : '' }}{{ actor.stats[k] || 0 }}</strong><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} check`, actor.stats[k] || 0)">Check</button><button :disabled="!editable || rolling" @click="check(`${statLabels[k]} save`, actor.stats[k] || 0)">Save</button></div></div><button v-if="actor.kind !== 'pilot'" class="tech-button" :disabled="!editable || rolling" @click="check('Tech attack', actor.stats.techAttack || 0)">⌘ Tech attack +{{ actor.stats.techAttack || 0 }}</button></CollapsibleSection>
 
-          <EquipmentLoadout :scope="sectionScope" :actor="actor" :items="combat.items" :combat="view === 'Combat'" :editable="editable && !rolling" @paint="roll($event.name, '1d6', { kind: 'paint' })" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="itemState" />
-          <CollapsibleSection v-if="document.rules.length" :scope="sectionScope" section-id="rules" title="TALENTS, TRAITS &amp; CORE SYSTEMS">
+          <EquipmentLoadout :scope="sectionScope" :actor="equippedActor ?? actor" :items="combat.items" :combat="view === 'Combat'" :editable="editable && !rolling" @paint="roll($event.name, '1d6', { kind: 'paint' })" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="itemState">
+            <template v-if="corePowers.length" #core>
+              <CoreSystemCard :powers="corePowers" :items="document.ruleItems" :combat="view === 'Combat'" :editable="editable && !rolling" @action="chooseFeature" @attack="chooseAttack" @damage="damage" @update="ruleState" />
+            </template>
+          </EquipmentLoadout>
+          <CollapsibleSection v-if="otherRules.length || (actor.kind === 'pilot' && corePowers.length)" :scope="sectionScope" section-id="rules" :title="actor.kind === 'pilot' && corePowers.length ? 'TALENTS, TRAITS & CORE SYSTEMS' : 'TALENTS & TRAITS'">
             <div class="equipment-grid">
-              <EquipmentCard v-for="item in document.rules" :key="item.key" :item="item" :state="document.ruleItems?.[item.key]" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="(key, field, value) => itemState(key, field, value, true)">
+              <CoreSystemCard v-if="actor.kind === 'pilot' && corePowers.length" :powers="corePowers" :items="document.ruleItems" :combat="view === 'Combat'" :editable="editable && !rolling" @action="chooseFeature" @attack="chooseAttack" @damage="damage" @update="ruleState" />
+              <EquipmentCard v-for="item in otherRules" :key="item.key" :item="item" :state="document.ruleItems?.[item.key]" :combat="view === 'Combat'" :editable="editable && !rolling" @attack="chooseAttack" @damage="damage" @action="chooseFeature" @update="ruleState">
                 <template #duelist>
                   <DuelistPanel :item="item" :dice="document.blademasterDice ?? 0" :used="!!document.unstoppableUsed"
                     :editable="editable && !rolling" :can-act="actor.kind === 'mech'" @dice="adjustDuelist" @used="adjustDuelist" @action="chooseFeature" />
