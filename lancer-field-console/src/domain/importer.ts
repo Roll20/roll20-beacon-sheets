@@ -7,8 +7,11 @@ import { canonical, parseJSON } from './packs';
 import { calculateStats, combatData, numericStats } from './stats';
 import { resolvePortrait } from './portraits';
 import { readEquipmentActions } from './actions';
+import { buildEquipment } from './equipmentData';
+import { spinKey, spinProfiles } from './spinUp';
+import { corePowerCards } from './corePowers';
 import { rulesBadge, tagReference } from './tags';
-import { array, clone, number, record, text, tierValue, type Actor, type Equipment, type ImportOptions, type ImportResult, type Issue, type Json, type Pack, type SheetDocument } from './types';
+import { array, clone, number, record, text, type Actor, type Equipment, type ImportOptions, type ImportResult, type Issue, type Json, type Pack, type SheetDocument } from './types';
 
 export function readCharacter(raw: string): Json {
   const parsed = parseJSON(raw);
@@ -60,10 +63,9 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
   const equipment = (category: string, saved: any, key: string, mount = ''): Equipment => {
     const save = typeof saved === 'string' ? { id: saved } : record(saved);
     const { data, source } = resolve(category, save);
-    const profile = array(data.profiles)[number(save.selectedProfile)];
-    const d = profile ? { ...data, ...profile, name: `${data.name} / ${profile.name}` } : data;
-    const tags = array(save.customTags || d.tags).map(t => typeof t === 'string' ? t : `${text(t.name || t.id).replace(/^tg_/, '').replaceAll('_', ' ')}${t.val !== undefined ? ` ${tierValue(t.val, tier)}` : ''}`);
-    const tagDetails = array(save.customTags || d.tags).map(value => {
+    const identity = { key: text(save.instanceId) || key, id: text(save.id || data.id), category, mount, source };
+    if (save.mod) data.modData = resolve('mods', save.mod).data;
+    const resolveTag = (value: unknown) => {
       const ref = tagReference(value);
       const inline = record(ref.data || ref);
       const embedded = text(inline.description) ? { id: ref.id, name: inline.name, description: inline.description } : undefined;
@@ -71,36 +73,21 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
         ? resolve('tags', { id: ref.id, ...(embedded ? { data: embedded } : {}) }, text(ref.name || ref.id)).data
         : undefined;
       return rulesBadge(ref, definition, tier);
-    });
-    const limitTag = array(d.tags).find(t => t.id === 'tg_limited');
-    const damage = array(d.damage).map(d => ({ type: text(save.customDamageType || d.type), expression: String(tierValue(d.val, tier) ?? '') + (d.bonus ? `+${tierValue(d.bonus, tier)}` : '') }));
-    const descriptionParts: string[] = [];
-    const append = (label: string, value: any) => {
-      if (typeof value === 'string' && value) descriptionParts.push(`${label ? `<b>${label}</b><br>` : ''}${value}`);
-      else if (value && typeof value === 'object') {
-        const line = text(value.detail || value.effect || value.description || value.terse);
-        if (line) descriptionParts.push(`${label ? `<b>${label}</b><br>` : ''}${line}`);
-      }
     };
-    append('', save.customEffect || d.effect || d.description || d.detail);
-    append('Notes', save.note);
-    for (const k of ['on_attack', 'on_hit', 'on_crit', 'on_miss']) append(k.replaceAll('_', ' ').toUpperCase(), d[k]);
-    const actions = readEquipmentActions(d);
-    if (save.mod) {
-      const mod = resolve('mods', save.mod);
-      append(`Mod: ${text(mod.data.name)}`, mod.data);
-      d.modData = mod.data;
-      actions.push(...readEquipmentActions(mod.data).map(a => ({ ...a, name: `Mod: ${text(mod.data.name)} / ${a.name}` })));
+    const profiles = array(data.profiles);
+    const selected = number(save.selectedProfile);
+    const build = (profile: Json | undefined) => buildEquipment(identity,
+      profile ? { ...data, ...profile, name: `${data.name} / ${profile.name}` } : data, save, tier, resolveTag);
+    const item = build(profiles[selected]);
+    const pair = category === 'weapons' && spinProfiles(profiles);
+    if (pair && (selected === pair.standard || selected === pair.spinning)) {
+      const other = build(profiles[selected === pair.standard ? pair.spinning : pair.standard]);
+      delete other.data.profiles;
+      item.spinMode = selected === pair.standard ? 'standard' : 'spinning';
+      other.spinMode = selected === pair.standard ? 'spinning' : 'standard';
+      item.alternateProfile = other;
     }
-    return {
-      key: text(save.instanceId) || key, id: text(save.id || data.id), name: text(save.flavorName || d.name || data.id), category, mount,
-      description: descriptionParts.join('<br><br>'), tags, tagDetails, damage, actions,
-      range: array(save.customRange || d.range).map(r => `${r.type} ${tierValue(r.val, tier)}`).join(' · '),
-      attackBonus: d.attack_bonus !== undefined ? number(tierValue(d.attack_bonus, tier)) : undefined,
-      accuracy: number(tierValue(d.accuracy, tier)) + (tags.some(t => /^accurate\b/i.test(t)) ? 1 : 0) - (tags.some(t => /^inaccurate\b/i.test(t)) ? 1 : 0),
-      noAttack: Boolean(d.no_attack), limited: number(save.maxUses || save.maxUseOverride || tierValue(limitTag?.val, tier)) || undefined,
-      loading: tags.some(t => /^loading\b/i.test(t)), source, data: d,
-    };
+    return item;
   };
   const savesByKey = new Map<string, Json>();
   const makeItem = (category: string, save: any, key: string, mount = '') => {
@@ -125,7 +112,9 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
       const savedUses = s.currentUses ?? s.uses;
       // COMP/CON Uses/currentUses stores charges spent, not charges remaining.
       initialItems[item.key] = { uses: number(savedUses), loaded: !Boolean(s.isUsed || item.data.isUsed), destroyed: Boolean(s.destroyed) };
-      if (item.limited && !s.maxUses && kind !== 'npc') item.limited += number(stats.stats.limitedBonus);
+      for (const profile of [item, item.alternateProfile]) {
+        if (profile?.limited && !s.maxUses && kind !== 'npc') profile.limited += number(stats.stats.limitedBonus);
+      }
     }
     return {
       id: text(save.instanceId || save.id), kind, name: text(save.name || raw.callsign), subtitle: text(base.name || raw.background),
@@ -203,7 +192,10 @@ export function importCharacter(raw: Json, packs: Pack[], options: ImportOptions
         const traits = array(frame.data.traits).map((t, i) => ({ id: `${frame.data.id}:trait:${i}`, ...t }));
         traits.forEach((t, i) => rules.push(equipment('traits', t, `frame:trait:${i}`)));
         const core = record(frame.data.core_system);
-        if (Object.keys(core).length) rules.push(equipment('core_system', { id: `${frame.data.id}:core`, name: core.name || 'Core system', description: `${text(core.passive_name)}<br>${text(core.passive_effect)}<br><br><b>${text(core.active_name)}</b><br>${text(core.active_effect)}`, ...core }, 'frame:core'));
+        if (Object.keys(core).length) {
+          const item = equipment('core_system', { ...core, id: core.id || `${frame.data.id}:core`, name: core.name || 'Core system' }, 'frame:core');
+          rules.push(...corePowerCards(item));
+        }
         const actor = makeActor('mech', mech, frame.data, mi, [...bonuses, ...traits, core], options.loadoutIndex === number(mech.active_loadout_index));
         actor.subtitle = `${text(frame.data.name)} · ${text(loadout.name)}`;
         actor.manufacturer = text(frame.data.source);
@@ -254,6 +246,12 @@ export function reimport(next: SheetDocument, previous: SheetDocument | null, re
     normalizeDuelist(result);
   }
   if (previous.combatActions) result.combatActions = normalizeCombat(previous.combatActions);
+  if (result.combatActions?.spinModes) {
+    const present = new Set(result.actors.flatMap(a => a.equipment.filter(w => w.spinMode).map(w => spinKey(a, w))));
+    for (const key of Object.keys(result.combatActions.spinModes)) {
+      if (!present.has(key)) delete result.combatActions.spinModes[key];
+    }
+  }
   if (previous.ruleItems) result.ruleItems = Object.fromEntries(result.rules.filter(item => previous.ruleItems?.[item.key]).map(item => [item.key, clone(previous.ruleItems![item.key])]));
   if (learnedOrator(previous) && learnedOrator(result)) {
     result.oratorDice = previous.oratorDice ?? result.oratorDice;

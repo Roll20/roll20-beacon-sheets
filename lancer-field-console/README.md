@@ -87,6 +87,12 @@ With your mech selected, choose **Encourage** (1 die), **Investigate** (2), **Ca
 
 Cancel spends nothing. Turn controls and Undo leave the dice and checkbox unchanged. Imports use the saved Orator counter if present, otherwise the starting count. Matching reimports and backups preserve both trackers. Refresh an existing Orator sheet to get the controls. Any previously checked Voice of Reason option counts as a shared use.
 
+**Spin-Up Mode.** On the mech's **Combat** tab, choose **Use Spin Up** on the weapon, then **Begin** to spend a quick action and switch profiles. The card immediately updates its damage, tags and rules. Choose **Finish action** to keep the mode or **Undo** to reverse the change. Firing takes a separate action. For a free action or Overcharge, start from **Imported feature actions** and choose the payment there.
+
+Each weapon keeps its own mode across turns and reloads. Use **Cease Spin-Up** as a protocol to switch back. Spinning either Drake cannon applies Slowed until the last one stops. A manually applied Slowed condition stays in place. The spun-up Leviathan defaults to Barrage. Apply weapon Heat manually.
+
+**Core powers.** The mech's **Systems** section shows a frame's active and passive powers together on one card. Each has its own name, rules, granted actions and use trackers. Single powers use the power name as the card heading. Confirm actions through the combat controls and adjust the Core Power resource manually.
+
 Run `node scripts/combat-smoke.mjs` for the isolated player/NPC browser checks. Set `UPDATE_PREVIEW=1` only when intentionally regenerating the published screenshot with `scripts/smoke.mjs`.
 
 Field Console chat cards retain the original Beacon roll's message ID so Roll20 can associate its 3D dice with the card. Enable **3D Dice** in Roll20's settings, and optionally **Automatically Roll 3D Dice**. Standard d20/d6 rolls are supported by Roll20's visual dice; a native d3 animation is not expected. Cards show individual reported faces as chips, signed modifiers, and discarded keep-highest dice when the returned group is complete. Missing or ambiguous dice data is labeled; the sheet never invents missing faces or reroll history. Roll20's returned total remains authoritative. These changes require no character reimport. Live animation and multiplayer visibility still need sandbox verification.
@@ -149,6 +155,8 @@ node scripts/action-smoke.mjs
 node scripts/tooltip-smoke.mjs
 node scripts/chat-smoke.mjs
 node scripts/equipment-smoke.mjs
+node scripts/spin-up-smoke.mjs
+node scripts/core-power-smoke.mjs
 node scripts/damage-smoke.mjs
 node scripts/overheat-smoke.mjs
 node scripts/steady-aim-smoke.mjs

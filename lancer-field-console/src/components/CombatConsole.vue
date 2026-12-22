@@ -2,18 +2,20 @@
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import type { Actor, Equipment, EquipmentAction, ItemState, SheetDocument } from '../domain/types';
 import { clone } from '../domain/types';
-import { actionBudget, actionWarnings, baseActions, importedAction, nextTurn, normalizeCombat, recordAction, spentActions, techOptions, weaponItems, weaponWarnings, steadyAimActive, endSteadyAim,
+import { actionBudget, actionWarnings, baseActions, importedAction, nextTurn, normalizeCombat, recordAction, requiresBarrage, spentActions, techOptions, weaponItems, weaponWarnings, steadyAimActive, endSteadyAim,
   type ActionPayment, type CombatAction, type CombatTracker, type TalentSpend, type WeaponChoice } from '../domain/combat';
 import { displayedActions } from '../domain/actions';
 import { duelistMove, unstoppable, type DuelistMove } from '../domain/duelist';
 import { canSpendOratorDice, oratorCost } from '../domain/orator';
 import { validPool } from '../domain/talentDice';
 import { damageOptions, equipmentClassification } from '../domain/equipment';
+import { displayedTags } from '../domain/tags';
 import CollapsibleSection from './CollapsibleSection.vue';
 import type { SectionScope } from './sectionPreferences';
 import RulesBadge from './RulesBadge.vue';
 import { actionRules, techDescription } from '../domain/actionRules';
 import CriticalDamageControls from './CriticalDamageControls.vue';
+import type { SpinPanel } from './spinPanel';
 
 const props = defineProps<{ actor: Actor; document: SheetDocument; items: Record<string, ItemState>; conditions: string[]; scope: SectionScope; editable: boolean }>();
 const emit = defineEmits<{ change: [state: CombatTracker, spend?: TalentSpend]; attack: [item: Equipment]; damage: [item: Equipment, index: number]; check: [name: string, bonus: number] }>();
@@ -34,8 +36,14 @@ const budget = computed(() => actionBudget(state.value));
 const remaining = computed(() => Math.max(0, budget.value - spent.value));
 const activationMax = computed(() => Math.max(1, Math.trunc(props.actor.stats.activations || 1)));
 const active = computed(() => state.value.entries.find(e => e.id === state.value.activeEntry && e.actorId === props.actor.id));
+const spinWeapon = computed(() => {
+  const action = active.value?.action;
+  if (action?.effect !== 'spin-up' && action?.effect !== 'cease-spin') return;
+  return weapons.value.find(item => item.key === action.itemKey);
+});
 type Draft = { action: CombatAction; payment: ActionPayment; weapons: WeaponChoice[]; options: string[]; preparing?: boolean; trigger: string; move?: DuelistMove; deflectDice?: number };
 const draft = ref<Draft>();
+const inlineWeapon = ref<string>();
 const pool = computed(() => props.document.blademasterDice ?? 0);
 const oratorCostLabel = computed(() => {
   const move = draft.value?.action.orator;
@@ -81,7 +89,9 @@ function update(next: CombatTracker, message = '', spend?: TalentSpend) {
   notice.value = message; emit('change', normalized, spend);
 }
 function undo() { if (!canUndo.value) return; const previous = history.value.pop()!; draft.value = undefined; notice.value = 'Action tracking undone. Chat rolls and resource edits are unchanged.'; emit('change', previous.before); }
-watch(() => `${props.document.sourceId}:${props.actor.id}:${state.value.turn}`, () => { draft.value = undefined; notice.value = ''; });
+watch([() => props.document.sourceId, () => props.document.importedAt, () => props.actor.id, () => state.value.turn], () => {
+  draft.value = undefined; inlineWeapon.value = undefined; notice.value = '';
+});
 watch(() => props.document.sourceId, () => { history.value = []; });
 watch(() => draft.value?.payment, payment => { if (payment === 'standard' && draft.value && draft.value.action.cost < 1) draft.value.action.cost = 1; });
 async function reveal() {
@@ -89,13 +99,15 @@ async function reveal() {
   await nextTick();
   if (draft.value) selectionPanel.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function choose(action: CombatAction, seed?: Equipment) {
+function choose(action: CombatAction, seed?: Equipment, inline = false) {
   if (!props.editable) return;
+  inlineWeapon.value = inline ? action.itemKey : undefined;
   draft.value = { action: clone(action), payment: action.payment || 'standard',
     weapons: action.weapons ? (seed ? [seed] : weapons.value.slice(0, action.id === 'barrage' ? 2 : 1)).map(i => ({ key: i.key, auxiliary: false })) : [],
     options: action.tech ? [tech.value[0], ...(action.cost === 2 ? [tech.value[1]] : [])] : [], trigger: '' };
   if (action.id === 'prepare') prepareChoice('boost');
-  notice.value = ''; void reveal();
+  notice.value = '';
+  if (!inline) void reveal();
 }
 function useBase(action: CombatAction) {
   choose(action);
@@ -106,10 +118,10 @@ function selectAttack(item: Equipment) {
   if (active.value?.weapons.some(w => w.key === item.key) && !state.value.prepared) { emit('attack', item); return; }
   const explicit = displayedActions(item);
   if (item.category === 'npc_features' && explicit.length === 1 && explicit[0].activation) { selectFeature(item, explicit[0], 0); return; }
-  const action = actions.value.find(a => a.id === (props.actor.kind === 'pilot' ? 'fight' : /superheavy/i.test(equipmentClassification(item)) ? 'barrage' : 'skirmish'))!;
+  const action = actions.value.find(a => a.id === (props.actor.kind === 'pilot' ? 'fight' : requiresBarrage(item) ? 'barrage' : 'skirmish'))!;
   choose(action, item);
 }
-function selectFeature(item: Equipment, action: EquipmentAction, index: number, dice = 1) {
+function selectFeature(item: Equipment, action: EquipmentAction, index: number, dice = 1, fromCard = false) {
   if (!props.editable) return;
   const move = duelistMove(item, action);
   if (move && (props.actor.kind !== 'mech' || (move === 'Deflect' && !pool.value))) return;
@@ -118,6 +130,11 @@ function selectFeature(item: Equipment, action: EquipmentAction, index: number, 
   if (move) {
     feature.detail = action.trigger || (unstoppable(move) ? 'Once per round, immediately after resolving a melee hit on your turn against the same target.' : '');
     if (unstoppable(move)) feature.id = move.toLowerCase();
+  }
+  // Changing the profile never grants a free attack from the active action.
+  if (feature.effect === 'spin-up' || feature.effect === 'cease-spin') {
+    choose(feature, undefined, fromCard);
+    return;
   }
   choose(feature);
   if (move && draft.value) {
@@ -129,7 +146,18 @@ function selectFeature(item: Equipment, action: EquipmentAction, index: number, 
   // context instead of charging a second Skirmish when its Attack button is used.
   if (draft.value && (item.damage.length || item.attackBonus !== undefined || /^(weapon|tech)$/i.test(String(item.data.type)))) draft.value.weapons = [{ key: item.key, auxiliary: false }];
 }
-defineExpose({ selectAttack, selectFeature });
+const spinPanel = computed<SpinPanel | undefined>(() => {
+  const key = inlineWeapon.value;
+  const pending = draft.value;
+  if (!key || (pending ? pending.action.itemKey : spinWeapon.value?.key) !== key) return;
+  return {
+    key, pending: !!pending, name: pending?.action.name ?? active.value!.action.name,
+    warnings: pending ? selectedWarnings.value : active.value!.warnings, canUndo: canUndo.value,
+    back: pending ? () => { draft.value = undefined; inlineWeapon.value = undefined; } : undo,
+    confirm: pending ? commit : finish,
+  };
+});
+defineExpose({ selectAttack, selectFeature, spinPanel });
 function changeAttack(id: string) { const seed = draft.value?.weapons[0]?.key; choose(actions.value.find(a => a.id === id) || { id: 'overwatch', name: 'Overwatch', cost: 0, payment: 'reaction', weapons: true, frequency: '1/round' }, weapons.value.find(w => w.key === seed)); }
 function prepareChoice(id: string) {
   const base = actions.value.find(a => a.id === id) || actions.value[0];
@@ -149,6 +177,10 @@ function commit() {
   if (d.preparing) d.action.detail = `Trigger: ${d.trigger}`;
   const next = recordAction(state.value, props.actor, d.action, d.payment, d.weapons, d.options.slice(0, d.action.cost === 2 ? 2 : 1), warnings);
   draft.value = undefined;
+  if (d.action.effect === 'spin-up' || d.action.effect === 'cease-spin') {
+    update(next);
+    return;
+  }
   if (d.action.orator) {
     const move = d.action.orator;
     update(next, `${move} recorded. Voice of Reason marked used.`, { kind: 'orator', move });
@@ -254,7 +286,7 @@ function actionCheck() {
       </div>
       <details v-if="features.length" class="feature-actions"><summary>Imported feature actions ({{ features.length }})</summary><div class="feature-list"><button v-for="f in features" :key="`${f.item.key}:${f.index}`" :class="{ 'reaction-button': f.action.activation.toLowerCase() === 'reaction' }" :disabled="!editable || (!pool && duelistMove(f.item, f.action) === 'Deflect')" @click="selectFeature(f.item, f.action, f.index)">{{ f.action.name || f.item.name }} <small>{{ f.action.activation || 'Choose cost' }}{{ f.action.frequency ? ` · ${f.action.frequency}` : '' }}</small></button></div></details>
       <p v-if="notice" class="combat-notice" role="status">{{ notice }}</p>
-      <div v-if="draft" ref="selectionPanel" class="action-selection" aria-label="Guided action selection">
+      <div v-if="draft && !spinPanel" ref="selectionPanel" class="action-selection" aria-label="Guided action selection">
         <header><h3>{{ draft.action.name }}</h3><span>CHOOSE ACTION</span></header>
         <p v-if="draft.action.detail" class="action-hint">{{ draft.action.detail }}</p>
         <label v-if="draft.move === 'Deflect'">Blademaster dice to spend
@@ -285,17 +317,24 @@ function actionCheck() {
           <span v-if="draft.move === 'Deflect'" class="action-hint">Spends the selected dice and records a reaction. Undo does not refund dice.</span>
           <span v-else-if="draft.action.orator" class="action-hint">Marks Voice of Reason used. Undo leaves the dice and checkbox unchanged.</span>
           <span v-else-if="draft.move" class="action-hint">Subtract one die manually on the Duelist card.</span>
+          <span v-else-if="draft.action.effect === 'spin-up' || draft.action.effect === 'cease-spin'" class="action-hint">Confirm to change this weapon’s profile. Undo restores the previous mode.</span>
           <span v-else class="action-hint">Warnings do not block actions. Apply costs and effects manually.</span>
           <div><button @click="draft = undefined">Cancel</button><button class="primary" :class="{ 'reaction-button': draft.payment === 'reaction' }" :disabled="!editable || !ready" @click="commit">{{ draft.action.orator ? 'Spend ' + oratorCostLabel : draft.move === 'Deflect' ? 'Roll Deflect' : 'Begin ' + draft.action.name }}</button></div>
         </div>
       </div>
-      <div v-else-if="active && !state.prepared" class="action-selection" aria-label="Active action">
-        <header><h3>{{ active.action.name }}</h3><span>ACTION RECORDED</span></header><p class="action-hint">{{ active.payment }}{{ active.cost ? ` · ${active.cost} quick slot${active.cost === 1 ? '' : 's'}` : '' }} · Rolls below do not spend another action.</p>
+      <div v-else-if="active && !state.prepared && !spinPanel" class="action-selection" aria-label="Active action">
+        <header><h3>{{ active.action.name }}</h3><span>ACTION RECORDED</span></header><p class="action-hint">{{ active.payment }}{{ active.cost ? ` · ${active.cost} quick slot${active.cost === 1 ? '' : 's'}` : '' }}<template v-if="!spinWeapon"> · Rolls below do not spend another action.</template></p>
         <div v-for="choice in active.weapons" :key="choice.key" class="weapon-choice"><template v-for="item in allItems.filter(i => i.key === choice.key)" :key="item.key"><div><strong>{{ item.name }}</strong><small>{{ choice.auxiliary ? 'Auxiliary follow-up · no bonus damage' : equipmentClassification(item) }}</small></div><div class="resolve-buttons"><button v-if="!item.noAttack" :disabled="!editable || items[item.key]?.destroyed" @click="emit('attack', item)">Attack</button><button v-for="(d, index) in damageOptions(item)" :title="d.hint" :key="index" :disabled="!editable || items[item.key]?.destroyed" @click="emit('damage', item, index)">{{ d.expression }} {{ d.type }}</button></div><CriticalDamageControls :item="item" :disabled="!editable || !!items[item.key]?.destroyed" /></template><p v-if="!allItems.some(i => i.key === choice.key)" class="action-hint">Weapon no longer present; finish this action and select the new loadout.</p></div>
         <p v-if="active.options.length">{{ active.options.join(' + ') }}</p>
         <button v-if="['ram', 'grapple', 'improvised-attack'].includes(active.action.id) || active.options.includes('Invade') || active.action.id === 'search' && actor.kind !== 'pilot'" :disabled="!editable" @click="actionCheck">Roll {{ active.options.includes('Invade') ? 'Invade' : active.action.name }}</button>
         <p v-if="active.action.id === 'stabilize'" class="action-hint">{{ actor.kind === 'npc' ? 'NPC Stabilize clears heat and Exposed and reloads Loading weapons. It does not restore HP or clear other conditions.' : 'Choose one: clear heat and Exposed, or spend a repair to restore HP. Also choose one: reload, clear burn, or clear an eligible condition from yourself or an adjacent ally.' }} Apply these choices using the resource and equipment controls.</p>
-        <p v-if="active.action.orator" class="action-hint">{{ active.action.detail }}</p>
+        <div v-if="spinWeapon" class="profile-summary">
+          <strong>{{ spinWeapon.name }}</strong>
+          <span v-for="(part, index) in spinWeapon.damage" :key="index">{{ part.expression }} {{ part.type }}</span>
+          <span v-for="(tag, index) in displayedTags(spinWeapon)" :key="tag.id + index">{{ tag.label }}</span>
+          <span v-if="spinWeapon.spinMode === 'spinning' && conditions.includes('Slowed')">Slowed</span>
+        </div>
+        <p v-else-if="active.action.orator" class="action-hint">{{ active.action.detail }}</p>
         <p v-else-if="!active.weapons.length" class="action-hint">Use the rules on your sheet to resolve this action. Saves, target effects, damage, heat, limited uses and reloads remain manual.</p>
         <ul v-if="active.warnings.length" class="action-warnings"><li v-for="warning in active.warnings" :key="warning">{{ warning }}</li></ul>
         <div class="action-footer"><span></span><button :disabled="!editable" @click="finish">Finish action</button></div>
@@ -351,6 +390,8 @@ ul.action-warnings { padding-left: 30px; }
 .action-selection header span { font: 10px var(--mono); color: var(--muted); }
 .action-selection label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px; }
 .action-selection input { flex: 1; min-width: 120px; }
+.profile-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; font-size: 13px; }
+.profile-summary span { border: 1px solid var(--line); padding: 4px 6px; font: 11px var(--mono); }
 .tech-options { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .tech-option { flex: 1 1 270px; min-width: 0; padding-left: 12px; border-left: 2px solid var(--line); }
 .tech-option label { margin-bottom: 6px; }

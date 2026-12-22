@@ -1,4 +1,6 @@
 import { normalizeCombat } from '../domain/combat';
+import { corePowerCards } from '../domain/corePowers';
+import { restoreSpinProfiles } from '../domain/spinUp';
 import { normalizeDuelist } from '../domain/duelist';
 import { normalizeOrator } from '../domain/orator';
 import { normalizeMeltdown, supportsMeltdown } from '../domain/status';
@@ -15,11 +17,13 @@ export function decodeDocument(value: unknown): SheetDocument | null {
   }
   const result = clone(d);
   for (const actor of result.actors) {
+    if (actor.kind === 'mech') actor.equipment.forEach(restoreSpinProfiles);
     const state = result.state[actor.id];
     const meltdown = supportsMeltdown(actor.kind, state.resources) && normalizeMeltdown(state.meltdown);
     if (meltdown) state.meltdown = meltdown;
     else delete state.meltdown;
   }
+  result.rules = result.rules.flatMap(corePowerCards);
   normalizeDuelist(result);
   normalizeOrator(result);
   if (result.combatActions !== undefined) result.combatActions = normalizeCombat(result.combatActions);
