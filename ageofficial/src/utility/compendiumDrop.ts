@@ -68,6 +68,42 @@ function parseStatBlockRows(html: string): Record<string, string> {
   return rows;
 }
 
+// Stat-table rows that already land in their own spell fields.
+const SPELL_STAT_LABELS = [
+  'requirements', 'spell type', 'mp cost', 'casting time', 'target number', 'spell test', 'test', 'resistance test',
+];
+
+// Spells have no short `Description` property, so take the content HTML and drop only the
+// stat rows, keeping paragraph markup (the description is rendered and edited as HTML).
+export function spellDescription(html: string, name = ''): string {
+  // Compendium labels mix plain and non-breaking spaces.
+  const cellText = (cell: string) =>
+    stripHtml(cell).replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').replace(/:\s*$/, '').trim().toLowerCase();
+  const body = html
+    .replace(/<tr[^>]*>([\s\S]*?)<\/tr>/gi, (row: string, cells: string) => {
+      const [label, ...rest] = cells.split(/<\/t[dh]>/i).map(cellText);
+      const isTitle = label === name.toLowerCase() && rest.every((cell) => !cell);
+      return SPELL_STAT_LABELS.includes(label) || isTitle ? '' : row;
+    })
+    .replace(/<img[^>]*>/gi, '')
+    .replace(/\s(?:style|class)="[^"]*"/gi, '')
+    .replace(/<(colgroup)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(thead|tbody)[^>]*>\s*<\/\1>/gi, '')
+    .replace(/<table[^>]*>\s*<\/table>/gi, '')
+    .replace(/<table[^>]*>\s*(?:<(?:thead|tbody)[^>]*>\s*<\/(?:thead|tbody)>\s*)*<\/table>/gi, '');
+  return body.trim();
+}
+
+// The spell's "required level" select only accepts a bare degree, while the content table
+// reads e.g. "Lightning Arcana (Master)".
+export function spellDegree(...candidates: unknown[]): string {
+  for (const candidate of candidates) {
+    const match = String(candidate ?? '').match(/novice|expert|master/i);
+    if (match) return match[0].charAt(0).toUpperCase() + match[0].slice(1).toLowerCase();
+  }
+  return '';
+}
+
 // Safely coerces any compendium property value to a number, returning fallback on NaN.
 function toNum(val: unknown, fallback = 0): number {
   const n = parseFloat(String(val ?? fallback).replace(/[^\d.-]/g, ''));
@@ -231,15 +267,16 @@ function mapSpellDrop(page: CompendiumPage): DropResult {
   spellStore.addSpell({
     name: page.name,
     arcanaType: String(page.properties?.['Arcana Type'] ?? page.properties?.Arcana ?? ''),
-    requirements: String(stats['Requirements'] ?? page.properties?.Requirements ?? ''),
+    requirements: spellDegree(page.properties?.Requirements, stats['Requirements']),
     shortDescription: String(page.properties?.['Short Description'] ?? ''),
-    description: stripHtml(page.content),
+    description: String(page.properties?.Description ?? spellDescription(page.content, page.name)),
     ability: String(page.properties?.Ability ?? ''),
     abilityFocus: String(page.properties?.Focus ?? page.properties?.['Ability Focus'] ?? ''),
     spellType: String(page.properties?.['Spell Type'] ?? page.properties?.Type ?? stats['Spell Type'] ?? ''),
     spellTypeBonus: Number(page.properties?.['Spell Type Bonus'] ?? 0),
     mpCost: toNum(page.properties?.['MP Cost'] ?? page.properties?.['Magic Points'] ?? stats['MP Cost']),
-    castingTime: String(page.properties?.['Casting Time'] ?? stats['Casting Time'] ?? ''),
+    castingTime: toReload(page.properties?.['Casting Time'] ?? stats['Casting Time'])
+      || String(page.properties?.['Casting Time'] ?? stats['Casting Time'] ?? ''),
     targetNumber: toNum(page.properties?.['Target Number'] ?? page.properties?.TN ?? stats['Target Number']),
     spellTest: String(page.properties?.['Spell Test'] ?? ''),
     extendable: Boolean(page.properties?.Extendable ?? false),
@@ -344,8 +381,8 @@ function mapTalentOrSpecDrop(page: CompendiumPage, qualityType: 'Talent' | 'Spec
     _id: uuidv4(),
     type: qualityType,
     name: page.name,
-    description: stripHtml(page.content),
-    ability: String(page.properties?.Ability ?? page.properties?.Requirements ?? ''),
+    description: String(page.properties?.Description ?? stripHtml(page.content)),
+    ability: String(page.properties?.Ability ?? ''),
     qualityLevel: 'novice',
     qualityNovice: String(page.properties?.Novice ?? page.properties?.['Novice Benefit'] ?? ''),
     qualityExpert: String(page.properties?.Expert ?? page.properties?.Journeyman ?? page.properties?.['Expert Benefit'] ?? ''),
