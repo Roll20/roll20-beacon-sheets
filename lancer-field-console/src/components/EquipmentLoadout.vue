@@ -21,9 +21,12 @@ const grouped = computed(() => mechEquipmentSections(props.actor));
         </section>
         <p v-if="!grouped.mounts.length" class="empty-note">No weapon mounts recorded.</p>
       </CollapsibleSection>
-      <CollapsibleSection :scope="scope" section-id="systems" title="SYSTEMS" :meta="`${grouped.systems.length} ITEMS`">
-        <div class="equipment-grid"><EquipmentCard v-for="item in grouped.systems" :key="item.key" :item="item" :state="items[item.key]" :combat="combat" :editable="editable" @paint="emit('paint', $event)" @action="(item, action, index) => emit('action', item, action, index)" @attack="emit('attack', $event)" @damage="(item, index) => emit('damage', item, index)" @update="(key, field, value) => emit('update', key, field, value)" /></div>
-        <p v-if="!grouped.systems.length" class="empty-note">No systems installed.</p>
+      <CollapsibleSection :scope="scope" section-id="systems" title="SYSTEMS" :meta="`${grouped.systems.length + ($slots.core ? 1 : 0)} ITEMS`">
+        <div class="equipment-grid">
+          <slot name="core" />
+          <EquipmentCard v-for="item in grouped.systems" :key="item.key" :item="item" :state="items[item.key]" :combat="combat" :editable="editable" @paint="emit('paint', $event)" @action="(item, action, index) => emit('action', item, action, index)" @attack="emit('attack', $event)" @damage="(item, index) => emit('damage', item, index)" @update="(key, field, value) => emit('update', key, field, value)" />
+        </div>
+        <p v-if="!grouped.systems.length && !$slots.core" class="empty-note">No systems installed.</p>
       </CollapsibleSection>
       <CollapsibleSection v-if="grouped.unassigned.length" :scope="scope" section-id="other-equipment" title="OTHER EQUIPMENT" :meta="`${grouped.unassigned.length} ITEMS`">
         <p class="empty-note">No mount assignment recorded for these items.</p>

@@ -37,7 +37,8 @@ try {
   await expect(card('Survey shield [demo]').locator('.equipment-classification')).toHaveText('System');
   await expect(page.locator('.empty-mount')).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Main mount 4', exact: true }).getByRole('button')).toHaveCount(0);
-  await expect(page.locator('.equipment-loadout .equipment-card')).toHaveCount(mech.equipment.length);
+  const equippedCards = page.locator('.equipment-loadout .equipment-card:not(.core-system):not(.core-system *)');
+  await expect(equippedCards).toHaveCount(mech.equipment.length);
   await mkdir('artifacts', { recursive: true });
   await page.locator('.equipment-loadout').screenshot({ path: 'artifacts/equipment-mounts-dark.png' });
   await page.getByRole('button', { name: 'Combat', exact: true }).click();
@@ -75,7 +76,7 @@ try {
   await load(legacy);
   await expect(page.locator('.mount-group')).toHaveCount(3);
   await expect(page.locator('.empty-mount')).toHaveCount(0);
-  await expect(page.locator('.equipment-loadout .equipment-card')).toHaveCount(mech.equipment.length);
+  await expect(equippedCards).toHaveCount(mech.equipment.length);
   await page.locator('.actor-nav button').first().click();
   await expect(page.locator('.mount-group')).toHaveCount(0);
   await expect(card('Light sidearm').locator('.equipment-classification')).toHaveText('Weapon');
@@ -121,7 +122,7 @@ try {
     await page.setViewportSize({ width: 1280, height: 960 });
     await load(result.document);
     const actor = result.document.actors.at(-1);
-    await expect(page.locator('.equipment-loadout .equipment-card')).toHaveCount(actor.equipment.length);
+    await expect(equippedCards).toHaveCount(actor.equipment.length);
     for (const item of actor.equipment) await expect(card(item.name).locator('.equipment-classification')).toHaveText(equipmentClassification(item));
     if (actor.kind === 'mech') {
       await expect(page.locator('.mount-group')).toHaveCount(actor.mounts.length);

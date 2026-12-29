@@ -12,6 +12,8 @@ export interface Equipment {
   source: string; data: Json;
   actions?: EquipmentAction[];
   tagDetails?: RulesBadge[];
+  spinMode?: 'standard' | 'spinning';
+  alternateProfile?: Equipment;
 }
 export interface Resource { current: number; max?: number }
 export type Meltdown = { kind: 'preventable'; turns: number } | { kind: 'irreversible' };
