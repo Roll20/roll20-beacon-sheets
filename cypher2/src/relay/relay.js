@@ -102,6 +102,9 @@ export const dropUpdate = ref({})
 export const settingsSheet = ref(false)
 const sheetId = ref(uuidv4())
 
+// Whether this sheet made the last save the attributes hold.
+export const isOwnSave = (attributes) => attributes.updateId === sheetId.value
+
 /*
 This is the function that is called when the character data is updated.
 logMode is a flag that can be used to log the updates to the console. This is useful for debugging.
@@ -148,11 +151,19 @@ const doUpdate = (dispatch, getUpdate, logMode = false) => {
     }
   }
   character.character.attributes.updateId = sheetId.value
-  dispatch.updateCharacter(character)
+  return dispatch.updateCharacter(character)
 }
 
 // This is a debounced version of the update function that will only be called after 800ms of inactivity.
 const debounceUpdate = debounce(doUpdate, 800)
+
+// Saves the sheet at once, for a write that can't wait out the debounce. Returns Roll20's
+// answer. The relay binds `sendUpdate` when it takes the store.
+let sendUpdate
+export const saveNow = () => {
+  debounceUpdate.cancel()
+  return sendUpdate()
+}
 
 /* 
 Dev relay is used to run the sheet in a web browser
@@ -197,6 +208,8 @@ export const createRelay = async ({ devMode = false, primaryStore = 'app', logMo
       (value) => store.setColorTheme(value)
     )
 
+    sendUpdate = () => doUpdate(dispatch, () => store.dehydrateStore(), logMode)
+
     // Watch for changes
     store.$subscribe(() => {
       if (blockUpdate.value === true) return
@@ -220,7 +233,7 @@ export const createRelay = async ({ devMode = false, primaryStore = 'app', logMo
         // echo takes the full hydrate below, which reloads the whole remote document and
         // unblocks saves. Otherwise an editor whose later pulses are all own echoes would
         // stay blocked for the session (plan audit round 2).
-        if (attributes.updateId === sheetId.value && !hydrateFailed.value) {
+        if (isOwnSave(attributes) && !hydrateFailed.value) {
           // Our attributes, but the profile may have changed elsewhere. Take only the
           // fields that moved, so a name still being typed here survives an own echo,
           // and keep any pending save alive: it dehydrates at fire time and carries the

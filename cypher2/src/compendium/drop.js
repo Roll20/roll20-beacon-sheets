@@ -1,10 +1,12 @@
 import { useSheetStore } from '@/stores/sheetStore.js'
 import { useNpcStore } from '@/stores/npcStore.js'
+import { useMetaStore } from '@/stores/metaStore.js'
 // Import cycle (relay.js → handlers.js → drop.js → stores → relay.js): read relay bindings only inside functions, never at module top level.
 import { awaitHydrationIdle, blockUpdate } from '@/relay/relay.js'
 import { fetchPage } from '@/compendium/fetchPage.js'
 import { readPayload, CYPHER_ITEM_ATTRIBUTE } from '@/compendium/readPayload.js'
 import { handlerFor } from '@/compendium/categoryHandlers.js'
+import { decodeName } from '@/compendium/decodeName.js'
 import * as say from '@/compendium/messages.js'
 
 // The compendium drop coordinator (spec ⑥ §4.2). Every check runs before anything is
@@ -18,17 +20,6 @@ export const DROP_DEADLINE_MS = 10000
 // 'staging', so a MODE gate would ship this log to players (ddd-dxk).
 const devLog = (label, data) => {
   if (import.meta.env.DEV) console.info(`[cypher-drop] ${label}`, data)
-}
-
-// The reference sheets decode pageName. A name containing '%' makes decoding throw, and
-// then the raw value is the name (§5 "Name encoding").
-const decodeName = (value) => {
-  const text = String(value ?? '')
-  try {
-    return decodeURIComponent(text)
-  } catch {
-    return text
-  }
 }
 
 const startDeadline = () => {
@@ -49,6 +40,7 @@ export const handleDrop = async (args = {}, dispatch) => {
   const isLatest = () => attempt === latestAttempt
   const sheet = useSheetStore()
   const npc = useNpcStore()
+  const meta = useMetaStore()
   // The whole message the SDK passed, not a destructured copy, so an unexpected host
   // shape still shows where the data went.
   devLog('drop', args)
@@ -60,6 +52,11 @@ export const handleDrop = async (args = {}, dispatch) => {
     return { ok: false, message }
   }
 
+  // A viewer who is neither owner nor GM cannot write: Roll20 discards the row a second
+  // later with no word. Permissions are read once, when the sheet opens.
+  if (!meta.permissions.isOwner && !meta.permissions.isGM) return refuse(say.VIEW_ONLY)
+  // A creature belongs on the map, whichever kind of sheet it was dropped on.
+  if (categoryName === 'Creatures') return refuse(say.CREATURE_HINT)
   // Step 2: an NPC card has no lists to show a row in.
   if (npc.isNpc) return refuse(say.NPC_MODE)
   // Step 3: no handler, no request.

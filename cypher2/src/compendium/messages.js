@@ -4,11 +4,14 @@
 
 export const NPC_MODE = 'Items can only be added to a sheet in Character mode.'
 
+export const VIEW_ONLY = 'You can view this character but not change it.'
+
 export const NEWER =
   'This compendium page is newer than this sheet. The sheet needs updating, and the page is fine.'
 
 const TYPE_HINT = "A type can't be added to a sheet. Drag its abilities from the Abilities category instead."
 const SPECIES_HINT = "A species can't be added to a sheet. Enter its bonuses on the sheet by hand."
+export const CREATURE_HINT = "A creature can't be added to a sheet. Drag it onto the map instead."
 
 // Hard-coded to spec ⑤'s reference category names (decision 13). A renamed category
 // falls back to the generic message, so drift degrades wording, never behavior.
@@ -22,6 +25,7 @@ export const CATEGORY_HINTS = new Map([
   ['Descriptors', "A descriptor can't be added to a sheet. Enter its bonuses on the sheet by hand."],
   ['Fantasy Species', SPECIES_HINT],
   ['Science Fiction Species', SPECIES_HINT],
+  ['Creatures', CREATURE_HINT],
   // ddd-mndr. Not a reference category but the literal name Roll20 supplies for a page its
   // in-game index has not filed. Without an entry the generic fallback below reads "No
   // Category pages can't be added to a sheet.", which assumes the category name is a noun
@@ -47,3 +51,30 @@ export const couldNotAdd = (page) => `Couldn't add "${page}" right now, so nothi
 
 // The visually hidden success status (§6.1). Names the item, not the page title.
 export const added = (itemName, category) => `Added ${itemName} to ${category}.`
+
+// Creature drops onto a map.
+export const CREATURE_GM_ONLY =
+  'Only a GM can add a creature. Ask your GM to delete this character, then drag the page onto the map.'
+
+export const loadingCreature = (page) => `Loading "${page}" from the compendium…`
+
+export const creatureNotLoaded = (page) =>
+  `Couldn't load "${page}" from the compendium, so this sheet is blank. ` +
+  'Delete this character from the Journal, then drag the page onto the map again.'
+
+export const creatureNotSaved = (page) =>
+  `Roll20 didn't confirm that "${page}" was saved, so its token wasn't set. ` +
+  "Reload the game and check this character. If it's blank, delete it and drag the page onto the map again."
+
+export const noCreatureData = (page) =>
+  `The compendium page "${page}" has no creature data for this sheet, so the sheet is blank.`
+
+export const creatureUnreadable = (page) =>
+  `The compendium page "${page}" has creature data this sheet can't read, so the sheet is blank.`
+
+export const creatureSkipped = (page) =>
+  `This sheet was changed while "${page}" was loading, so the creature wasn't added.`
+
+export const tokenNotSet = (page) =>
+  `"${page}" is filled in, but Roll20 didn't confirm its token. ` +
+  "If the token looks wrong, set its picture, size and bars in the token's settings."

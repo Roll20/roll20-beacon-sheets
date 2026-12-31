@@ -1,6 +1,25 @@
 Cypher System 2 Character Sheet - Changelog
 ============================================
 
+2026-12-31
+- A GM can now drag a creature from a Cypher compendium that includes creature
+  data for this sheet onto the map. That makes a token linked to a filled-in
+  NPC sheet, with the creature's name, picture and size. Its health is on the
+  token's first bar and its armor is on the second.
+- Each token keeps its own health, so hurting one creature does not hurt the
+  others of its kind.
+- Dropping a creature on an open sheet still adds nothing, and the message now
+  tells you to drag it onto the map instead.
+- Worn armor now hinders Speed rolls in every game, not only in games that use
+  the Stress rule. Tick the new Worn armor checkbox on the Gear tab, and the
+  roll dialog makes a Speed task one step harder. You can untick it there for a
+  single roll.
+- If you can view a character but not change it, dragging a compendium page onto
+  it now tells you so. Before, the new row appeared for a moment and then
+  disappeared.
+- A Luck Pool with a blank name is now called Luck in the roll dialog. Before,
+  the dialog left a gap where the name belongs.
+
 2026-12-09
 - A second descriptor or second focus now has its own box, the same size as
   the first and joined to it by "and". You can edit it like any other field,
@@ -276,10 +295,6 @@ Cypher System 2 Character Sheet - Changelog
   sheet says it cannot be read.
 - An NPC stat block refuses a drop, because its rows are not the character
   lists.
-- A viewer who can see a character but cannot change it should not drag onto it.
-  The row appears for a moment and then disappears, because the server refuses
-  the change. Nothing is damaged and nothing is saved. This is a known rough
-  edge and it is being fixed.
 
 2026-09-16
 - A character renamed in the Roll20 journal keeps its new name. Before, the

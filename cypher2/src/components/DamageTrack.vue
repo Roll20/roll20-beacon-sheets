@@ -156,10 +156,8 @@ const toggleNote = (step) => {
 // stands alone, the same reasoning that keyed phase 1's column exclusion on the flag.
 // `wearingArmor` needs the rule gate: worn armor granting a track step is a Magnus rule,
 // the flag is a plain root boolean that SURVIVES rules.stress being switched off (as it
-// must — the export carries it unchanged and setStressRule clears only `stress`), and its
-// toggle renders only under the rule, over in the Stress column. Ungated, an Old Gods or
-// current-edition character would show a Magnus-only fifth step with no control anywhere
-// to clear it. This column reads the flag and never writes it (spec §4.2).
+// must — the export carries it unchanged and setStressRule clears only `stress`). This
+// column reads the flag and never writes it.
 const hurtAvailable = computed(() => sheet.damageTrack?.hurtAvailable === true)
 const stressRule = computed(() => sheet.rules.stress === true)
 const showHurt = computed(
