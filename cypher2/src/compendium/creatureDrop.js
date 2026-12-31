@@ -122,6 +122,7 @@ const fillFromDrop = async (dispatch, dropData, pageName) => {
   const { doc, token, size } = read
   npc.applyCreatureDoc(doc)
   npc.switchTo('npc')
+  // Roll20 finds the character by the page's name on the next drag.
   meta.name = pageName
   if (token) meta.avatar = token
   sheet.ui.settingsSeen = true
@@ -132,7 +133,7 @@ const fillFromDrop = async (dispatch, dropData, pageName) => {
       characterId: id,
       // No bar1_link: a linked bar would share one health between all of a creature's tokens.
       token: {
-        name: pageName,
+        name: doc.name.trim() ? doc.name : pageName,
         ...(token && { imgsrc: token }),
         width: size * GRID_SQUARE_PX,
         height: size * GRID_SQUARE_PX,
