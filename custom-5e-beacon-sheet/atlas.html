@@ -1,0 +1,830 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Parthas • Atlas</title>
+<style>
+*{box-sizing:border-box;min-width:0}html{color-scheme:dark;--gold:#f3d398;--mint:#91e0bb;--edge:#36584f;color:#edf6ef;background:#071613;font:14px/1.48 "Segoe UI",Arial,sans-serif}body{margin:0;background:radial-gradient(ellipse at 0 0,#1e483a,transparent 48%),linear-gradient(135deg,#0a201a,#071210 80%);min-height:100vh;padding:22px 3%}main,header,footer{max-width:1140px;margin:auto}header,nav,.line,.row{display:flex;align-items:center;gap:8px}header{justify-content:space-between;margin-bottom:20px;flex-wrap:wrap}nav,.line{flex-wrap:wrap}header b,small,footer{color:#b0cfc3;font-size:13px}header b,.tag{letter-spacing:1.5px;font-size:11px;text-transform:uppercase;color:var(--mint);font-weight:700}header b{color:var(--gold)}button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--edge);background:#091e1a;border-radius:5px;padding:7px 11px}button{cursor:pointer;font-weight:600}button:hover,button.active,.chosen{background:#215e49;border-color:#518d74;color:var(--gold)}button:focus-visible{outline:2px solid var(--gold)}.box,dialog{background:#10332b;border:1px solid var(--edge);padding:18px;border-radius:10px;color:inherit}h1,h2,h3{font:26px Georgia,serif;margin:0;color:var(--gold)}h2{font-size:23px}h3{font-size:19px;margin:20px 0 8px;padding-bottom:7px;border-bottom:1px solid var(--edge)}.line{justify-content:space-between}.grid{display:grid;grid-template-columns:29% 1fr;gap:14px;margin-top:16px;align-items:start}aside,article,.inner{background:#09241f;border:1px solid #31584c;border-radius:9px;overflow:hidden}.pad{padding:16px}.row{border-bottom:1px solid #31584c;padding:6px 9px}.row:last-child{border:0}.plain{background:transparent;border:0;padding:6px;color:var(--mint)}.pick{text-align:left;flex:1;color:inherit;font-size:15px;font-weight:500;overflow-wrap:anywhere}.pick small{display:block;font-weight:400}.star{font-size:20px;color:var(--gold)}.banner{position:relative;height:190px;background:#244b41;overflow:hidden}.banner svg,.banner img{width:100%;height:100%;object-fit:cover}.caption{position:absolute;inset:0;padding:16px;display:flex;align-items:end;background:linear-gradient(0deg,#061c18 1%,#061c18aa 23%,transparent 72%)}.caption h1{font-size:30px;text-shadow:0 2px 3px black}.caption>div{width:100%}.caption button{background:#0b261fcc}.wide{display:block;width:100%;background:#174639;color:var(--gold);margin-top:10px;text-align:left;padding:9px 12px}.wide span{float:right}p{margin:8px 0 14px;white-space:pre-line;overflow-wrap:anywhere}.quick{max-width:460px;margin:auto;background:linear-gradient(120deg,#12382d,#0b231e)}.quick h2{font-size:20px;border-bottom:1px solid var(--edge);padding-bottom:11px;margin-bottom:14px}.quick .banner{border-radius:6px;height:148px}.stats{display:flex;text-align:center;margin:14px 0}.stats>*{flex:1;color:#b0cfc3}.stats>*+*{border-left:1px solid var(--edge)}.stats b{display:block;color:var(--gold);font:22px Georgia}.admin{display:grid;grid-template-columns:180px 1fr;gap:18px}.rail div{padding:10px;color:#9ebcaf}.rail .on{background:#215e49;border-radius:5px;color:var(--gold);font-weight:bold}.muted{color:#a3bdb4}.danger{color:#ffb5a6}.grip{cursor:grab;color:#91b5a5;padding:6px 0;font-size:18px}.gold{background:var(--gold);color:#102a22}input,select,textarea{width:100%;display:block;margin:5px 0 10px}label{color:#bad6ca;font-size:13px}dialog{width:min(510px,94%);max-height:92vh}dialog::backdrop{background:#020f0ccc}dialog h2{margin-bottom:14px}footer{padding:15px 0;text-align:center}footer button{font-size:12px}.note{border-left:2px solid #cbad71;padding:9px 12px;background:#182f26;margin-top:16px}strong{color:var(--gold)}.drop{box-shadow:inset 0 2px var(--mint)}@media(max-width:900px){.admin{display:block}.rail{display:none}.grid{grid-template-columns:34% 1fr}}@media(max-width:660px){body{padding:12px 8px}.box,.pad{padding:11px}.grid{display:flex;flex-direction:column}.grid>*{width:100%}#list{max-height:180px;overflow:auto}nav{gap:4px}button{padding:7px;font-size:13px}.banner{height:155px}}
+
+.mini4{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;width:27px;height:28px;flex:none;padding:3px;color:#a3c6b7;background:transparent;border:1px solid transparent;box-shadow:none;margin:0}
+.mini4:hover,.mini4:focus-visible{color:#ffe6aa;background:#205242;border-color:#597c69}
+.muted4{color:#e7b57e}.pair4{display:inline-flex;margin-left:6px;vertical-align:middle}.caption .mini4,.photo .mini4{background:#071d18bb}.photo{position:absolute;right:12px;top:12px}.field{display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere}.off{color:#d8af82}.choices{max-height:40vh;overflow:auto;margin:12px 0}.choices label{display:flex;gap:10px;padding:10px;align-items:center;border-bottom:1px solid var(--edge);cursor:pointer;font-size:15px}.choices label:has(:checked){background:#215e49;color:var(--gold)}.choices input{width:auto;accent-color:var(--mint);margin:0}.choices small{margin-left:auto}.choices label[hidden]{display:none}.caption h1{overflow-wrap:anywhere}.note{white-space:pre-wrap}.caption .tag{letter-spacing:1px}
+#map{height:clamp(455px,70vh,810px);position:relative;overflow:hidden;touch-action:none;background:#081d19;cursor:grab;border:1px solid #547567;border-radius:8px;user-select:none;isolation:isolate}
+#map.placing{cursor:crosshair}#world{position:absolute;transform-origin:0 0}
+#world>svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+.marker{position:absolute;transform:translate(-50%,-50%);border-radius:100%;background:#10382e;color:#ffe1a2;border:2px solid #f3ce82;box-shadow:0 2px 6px #02100fed;width:35px;height:35px;display:grid;place-items:center;padding:5px;z-index:2}
+.marker svg,.marker img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.marker span{position:absolute;top:112%;background:#061c18ed;color:#ffe6b1;border-radius:4px;white-space:nowrap;padding:2px 7px;font-size:12px;box-shadow:0 2px 6px #041a1655;pointer-events:none;max-width:170px;text-overflow:ellipsis;overflow:hidden}
+.marker.here{background:#975d24;outline:2px solid #ffe2a7;outline-offset:3px;z-index:4}.marker.secret{border-style:dashed;background:#502e2d}.marker.pin{background:#204354;border-color:#c7efff;color:#dbf4ff}.marker:hover,.marker:focus{z-index:6;background:#34664c}.marker:hover span{display:block!important}
+.zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:4px;z-index:7}.zoom button{font-size:19px;color:var(--gold);box-shadow:0 1px 4px #0004}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:12px;margin-top:12px}.mapgrid.full{grid-template-columns:1fr}.mapgrid.full aside{display:none}
+aside{max-height:70vh;overflow:auto}.toolbar{padding-bottom:10px;border-bottom:1px solid var(--edge);margin-bottom:10px}
+#popup{padding:9px;width:min(565px,96vw)}#popup .pad{padding-top:10px}#popup .banner{height:148px}
+#mini{height:196px;position:relative;border-radius:6px;background-image:var(--map);background-size:235% auto;overflow:hidden;cursor:pointer}.quick .marker{top:50%;left:50%}
+#hint{min-height:24px;color:#bbd9ca;font-size:13px}.tools button{padding:6px 10px}.pinline{display:flex;align-items:center;gap:6px;padding:6px 10px;border-top:1px solid var(--edge)}.pinline button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}.pinline small{display:block}.marker.custom{padding:0}
+@media(max-width:800px){.mapgrid{display:flex;flex-direction:column}#map{height:57vh}aside{max-height:310px}.marker span{display:none}.marker.here span{display:block}.marker{width:30px;height:30px}.toolbar h2{width:100%}}
+:root{--map:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNTM2IiBoZWlnaHQ9IjE1MzYiPjxkZWZzPjxwYXR0ZXJuIGlkPSJhIiB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiPjxyZWN0IHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgZmlsbD0iIzEyMzgyZiIgc3Ryb2tlPSIjMzA1MDQ2Ii8+PC9wYXR0ZXJuPjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJ1cmwoI2EpIi8+PHRleHQgeD0iNzY4IiB5PSI3NjgiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMzYiIGZpbGw9IiNlZGNlODkiPkF0bGFzIMK3IFNldCB0aGUgbWFwIGluIEFkbWluaXN0cmF0aW9uPC90ZXh0Pjwvc3ZnPg==)}body{padding:0}.box{padding:10px}#map{height:calc(100vh - 155px);min-height:360px}button{cursor:pointer}#popup{max-height:94vh}.toolbar h2{font-size:21px}@media(max-width:800px){#map{height:54vh}.mapgrid{gap:6px}#list{max-height:190px;overflow:auto}}</style>
+<main id=app></main>
+<dialog id=modal></dialog>
+<script>
+const $ = (s) => document.querySelector(s),
+  esc = (s) =>
+    String(s ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+let data = __ATLAS_DATA__,
+  entries = data.entries,
+  view = data.admin ? 2 : 1,
+  party = data.party;
+let selected = data.focus,
+  filter = "All",
+  query = "",
+  drag;
+const post = (kind, payload) =>
+  parent.postMessage({ atlas: kind, payload }, "*");
+function save(req) {
+  post("save", {
+    req,
+    focus: popup.open ? selected : null,
+    cx,
+    cy,
+    z,
+    side,
+    showLabels,
+  });
+}
+function set(id, field, value) {
+  save({ op: "set", id, field, value });
+}
+// Keep one decoded image. Only rasterize the current viewport, even at deep zoom.
+const builtIn=getComputedStyle(document.documentElement).getPropertyValue('--map').trim().slice(4,-1).replace(/^["']|["']$/g,'')
+let raster, sourceWidth, imageGeneration=0, frameRequest, cameraTimer
+function loadMap(url){
+ const generation=++imageGeneration
+ const img=new Image()
+ img.decoding='async'
+ img.onload=()=>{
+  if(generation!==imageGeneration)return
+  raster=img;sourceWidth=img.naturalWidth
+  if(!url){
+   // A light detail pass on the embedded illustration. Never read pixels from another origin.
+   try{
+    const scratch=document.createElement('canvas')
+    const w=scratch.width=img.naturalWidth,h=scratch.height=img.naturalHeight
+    const g=scratch.getContext('2d');g.drawImage(img,0,0)
+    const buffer=g.getImageData(0,0,w,h),out=buffer.data,src=out.slice(),stride=w*4
+    for(let y=1;y<h-1;y++)for(let i=y*stride+4;i<(y+1)*stride-4;i++){
+     if(i%4===3)continue
+     const detail=src[i]-(src[i-4]+src[i+4]+src[i-stride]+src[i+stride])/4
+     out[i]=src[i]+Math.min(12,Math.max(-12,detail*.56))
+    }
+    g.putImageData(buffer,0,0);raster=scratch
+   }catch{}
+  }
+  drawMap()
+ }
+ img.onerror=()=>{
+   if(generation!==imageGeneration)return
+   if(url){loadMap('');$('#mapWarning').textContent='Custom map unavailable. Showing the bundled map.'}
+   else $('#mapWarning').textContent='Map unavailable. Refresh the sheet.'
+ }
+ img.src=url||builtIn
+}
+function drawMap(){
+ const layer=$('#terrain')
+ if(!layer||!raster||!Number.isFinite(scale)||scale<=0)return
+ const w=map.clientWidth,h=map.clientHeight
+ if(!w||!h)return
+ const density=Math.min(devicePixelRatio||1,Math.sqrt(6000000/(w*h)))
+ const width=Math.round(w*density),height=Math.round(h*density)
+ if(layer.width!==width||layer.height!==height){layer.width=width;layer.height=height}
+ const g=layer.getContext('2d')
+ g.setTransform(width/w,0,0,height/h,0,0)
+ g.clearRect(0,0,w,h)
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
+ g.drawImage(raster,ox,oy,scale*1000,scale*1000)
+}
+function nativeSize(){
+ if(!sourceWidth||!map.clientWidth||!map.clientHeight)return
+ z=sourceWidth/(Math.max(map.clientWidth,map.clientHeight)*(devicePixelRatio||1))
+ layout()
+}
+const gm = () => view === 2,
+  get = (id) => entries.find((x) => x.id === id),
+  shown = () => entries.filter((x) => x.visible),
+  B = (label, code, c = "", tip = "") =>
+    `<button class="${c}" onclick="${code}" title="${tip}" aria-label="${tip || label.replace(/<[^>]*>/g, "")}">${label}</button>`;
+function art(x) {
+  if (x.image) return '<img alt="" src="' + esc(x.image) + '">';
+  let seed = 178 + x.id,
+    r = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+  return `<svg viewBox="0 0 700 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="sky" cx=".62" cy=".4" r=".7"><stop stop-color="#ffe7a7"/><stop offset=".5" stop-color="#70a995"/><stop offset="1" stop-color="#184039"/></radialGradient></defs><rect width="700" height="220" fill="url(#sky)"/>
+${repeat(3, (i) => `<g fill="${["#578f7a", "#316958", "#1a473e"][i]}">${repeat(36, (j) => `<circle cx="${20 * j}" cy="${135 + 35 * i + 30 * r()}" r="${18 + r() * 25}"/>`)}</g>`)}
+${repeat(12, (i) => `<path fill="#16443e" opacity=".22" d="M${i * 68} 0l-15 220h33l-6 -220Z"/>`)}
+${[105, 304, 568].map((a, i) => `<g transform="translate(${a} ${[83, 114, 72][i]})"><path fill="#133c34" d="M-44 180Q-13 55 -25 -32L-110 -110L-21 -59L-15 -140H28L14 -38L115 -119L26 -12Q16 52 56 180Z"/>${[1, 4].includes(x.id) ? `<ellipse rx="78" ry="10" fill="#082d27"/><path d="M-76 0H76M-53 0L-16 33M48 0L13 33" stroke="#977e4a" stroke-width="3"/>${[-47, 29].map((t) => `<g transform="translate(${t} 0)"><path fill="#513e27" d="M-15 0v-24h30V0"/><path fill="#16362a" d="M-24 -21Q-7 -33 0 -51Q4 -37 24 -21Z"/><path stroke="#ffda80" stroke-width="5" d="M-7 -16v7M5 -16v7"/></g>`).join("")}` : ""}</g>`).join("")}
+${x.id === 1 || x.id === 4 ? repeat(3, (i) => `<path d="M172 ${66 + 8 * i} Q204 ${126 + 8 * i} 237 ${98 + 8 * i} M371 ${98 + 8 * i} Q430 ${149 + 8 * i} 501 ${56 + 8 * i}" stroke="#302f1e" fill="none" stroke-width="${i === 2 ? 5 : 1}"/>`) : ""}
+${repeat(55, (i) => `<circle cx="${i * 13}" cy="${-34 + r() * 30}" r="${15 + r() * 38}" fill="#0a3029"/>`)}
+${repeat(100, (i) => `<circle cx="${r() * 700}" cy="${r() * 210}" r="${r() * 1.8}" fill="#ffe19a" opacity="${r()}"/>`)}</svg>`;
+}
+const icon = (op, label, on = true) =>
+  '<button class="mini4 ' +
+  (on ? "" : "muted4") +
+  '" data-op="' +
+  esc(op) +
+  '" title="' +
+  esc(label) +
+  '" aria-label="' +
+  esc(label) +
+  '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">' +
+  (op.startsWith("eye")
+    ? '<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>' +
+      (on ? "" : '<path d="M3 3L21 21"/>')
+    : '<path d="M4 16L16 4Q18 2 20 4Q22 6 20 8L8 20L3 21Z M14 6L18 10"/>') +
+  "</svg></button>";
+const eye = (id, label, on) =>
+  icon("eye:" + id, (on ? "Hide " : "Reveal ") + label, on);
+const pen = (id, label) => icon("edit:" + id, "Edit " + label);
+const extra4 = (cmd, label) =>
+  '<button class="op4" data-op="' + cmd + '">' + esc(label) + "</button>";
+const pair = (id, label, on) =>
+  '<span class="pair4">' + pen(id, label) + eye(id, label, on) + "</span>";
+const catalog = {};
+function prep(){for (const k of ["npcs", "shops"])
+  catalog[k] = data.catalog[k].map((y) => y.name);
+}
+prep();
+const names = {
+  name: "location",
+  type: "location type",
+  image: "banner",
+  desc: "Description",
+  history: "History",
+  poi: "Points of Interest",
+  npcs: "NPCs",
+  shops: "Shops",
+  links: "Connected locations",
+  note: "GM notes",
+};
+function linkEntries(){for (const x of entries) {
+  x.fav = data.local.stars.includes(x.id);
+  for (const k in catalog)
+    x[k] = (x[k] || [])
+      .map((id) => data.catalog[k].findIndex((y) => y.id === id))
+      .filter((i) => i >= 0);
+  x.links = x.links || [];
+}}
+linkEntries();
+const publicRecord = (k, i) => data.catalog[k][i].visible;
+const present = (x, k) => gm() || !x.hidden[k];
+const controls = (x, k) =>
+  gm()
+    ? pair(k + ":" + x.id, names[k], k === "name" ? x.visible : !x.hidden[k])
+    : "";
+document.addEventListener("click", (e) => {
+  let op = e.target.closest("[data-op]")?.dataset.op;
+  if (!op || !gm()) return;
+  let [a, k, id] = op.split(":"),
+    x = get(+id);
+  if (a === "edit") return edit(x.id, k);
+  if (k === "name") return toggle(x.id);
+  save({ op: "hide", field: k, id: x.id });
+});
+function banner(x) {
+  return `<div class=banner>${present(x, "image") ? art(x) : ""}<div class=caption><div><div class=tag>${party === x.id ? "◆ Party location &nbsp; " : ""}${present(x, "type") ? esc(x.type) : ""}${controls(x, "type")}</div><div class=line><h1>${esc(x.name)}</h1>${gm() ? controls(x, "name") : B(x.fav ? "★" : "☆", "favorite(" + x.id + ")", "star", "Toggle favorite")}</div></div></div><div class=photo>${controls(x, "image")}</div></div>`;
+}
+function favorite(id) {
+  get(id).fav = !get(id).fav;
+  data.local.stars = entries.filter((x) => x.fav).map((x) => x.id);
+  post("local", data.local);
+  render();
+}
+function toggle(id) {
+  set(id, "visible", !get(id).visible);
+}
+function roster() {
+  let rows = entries.filter(
+    (x) =>
+      (gm() || x.visible) &&
+      (x.name + " " + (x.type || ""))
+        .toLowerCase()
+        .includes(query.toLowerCase()) &&
+      (filter === "All" ||
+        (filter === "Hidden"
+          ? !x.visible
+          : filter === "Favorites"
+            ? x.fav
+            : x.type === filter)),
+  );
+  $("#list").innerHTML =
+    rows
+      .map(
+        (x) =>
+          `<div class="row ${selected === x.id ? "chosen" : ""}" ${gm() ? `ondragover="event.preventDefault();this.classList.add('drop')" ondragleave="this.classList.remove('drop')" ondrop="move(event,${x.id})"` : ""}>${gm() ? '<span class=grip title="Drag to reorder" draggable=true ondragstart="drag=' + x.id + ";event.dataTransfer.setData('text/plain',drag)\">⠿</span>" : ""}<button class="plain pick ${x.visible ? "" : "muted"}" onclick="openPlace(${x.id})">${party === x.id ? "◆ " : ""}${esc(x.name)}<small>${x.hidden.type && !gm() ? "" : esc(x.type)}</small></button>${gm() ? eye("name:" + x.id, x.name, x.visible) : B(x.fav ? "★" : "☆", "favorite(" + x.id + ")", "plain star", "Toggle favorite for " + esc(x.name))}</div>`,
+      )
+      .join("") || "<div class=pad>No matching locations.</div>";
+}
+function move(e, id) {
+  e.preventDefault();
+  if (!get(drag)) return;
+  let to = entries.indexOf(get(id));
+  entries.splice(to, 0, entries.splice(entries.indexOf(get(drag)), 1)[0]);
+  drag = null;
+  save({ op: "order", ids: entries.map((x) => x.id) });
+}
+
+function profile(x) {
+  if (!x) return "<article class=pad>No locations revealed yet.</article>";
+  function field(k, body) {
+    if (!present(x, k) || (!gm() && !body)) return "";
+    return `<h3 class="field ${x.hidden[k] ? "off" : ""}">${names[k]}${controls(x, k)}</h3>${body || "<small>None assigned</small>"}`;
+  }
+  let sections = ["npcs", "shops"]
+    .map((k) => {
+      let buttons = x[k]
+        .filter((i) => gm() || publicRecord(k, i))
+        .map((i) =>
+          B(
+            esc(catalog[k][i]) + (publicRecord(k, i) ? "" : " · Hidden") + " ›",
+            "preview('" + k + "'," + i + ")",
+            k === "shops" ? "wide" : "",
+          ),
+        )
+        .join("");
+      return field(k, buttons ? "<nav>" + buttons + "</nav>" : "");
+    })
+    .join("");
+  let links = x.links
+    .filter((id) => get(id) && (gm() || get(id).visible))
+    .map((id) =>
+      B(
+        esc(get(id).name) +
+          (get(id).visible ? "" : " · Hidden") +
+          " <span>›</span>",
+        "openPlace(" + id + ")",
+        "wide",
+      ),
+    )
+    .join("");
+  return `<article>${banner(x)}<div class=pad>${gm() ? B(x.id === party ? "Clear party location" : x.visible ? "Set party location" : "Reveal and set party location", "setParty(" + x.id + ")", "wide") : ""}
+${field("desc", x.desc ? "<p>" + esc(x.desc) + "</p>" : "")}${field("history", x.history ? "<p>" + esc(x.history) + "</p>" : "")}${field("poi", x.poi ? "<p>" + esc(x.poi) + "</p>" : "")}${sections}${field("links", links)}
+${gm() ? '<div class=note><div class="field tag">GM notes' + pen("note:" + x.id, "GM notes") + "</div>" + esc(x.note || "No private notes.") + "</div>" : ""}</div></article>`;
+}
+function setParty(id) {
+  save({ op: "party", id: party === id ? null : id });
+}
+function preview(k, j) {
+  post("go", { k, id: data.catalog[k][j].id });
+}
+function removeLocation() {
+  formBox(
+    "Delete location?",
+    "<p>" +
+      esc(get(selected).name) +
+      " and its location links will be removed. Linked NPCs and shops are kept.</p>",
+    () => {
+      popup.close();
+      save({ op: "delete", id: selected });
+    },
+  );
+}
+function edit(id, k = "name") {
+  let x = get(id) || {
+    hidden: {},
+    links: [],
+    type: "Landmark",
+    desc: "",
+    note: "",
+    npcs: [],
+    shops: [],
+    visible: false,
+  };
+  let picker = ["npcs", "shops", "links"].includes(k);
+  let body = "";
+  if (picker) {
+    let options =
+      k === "links"
+        ? entries.filter((y) => y !== x).map((y) => [y.id, y.name, y.visible])
+        : catalog[k].map((n, i) => [i, n, publicRecord(k, i)]);
+    body =
+      '<small>Choose existing entries. Hidden entries stay private.</small><input type=search aria-label="Search entries" placeholder="Search…" id=find><div class="choices inner">' +
+      options
+        .map(
+          ([i, n, on]) =>
+            `<label><input type=checkbox name=choice value="${i}" ${x[k].includes(i) ? "checked" : ""}>${esc(n)}${on ? "" : "<small>Hidden</small>"}</label>`,
+        )
+        .join("") +
+      "<p hidden id=empty>No matches</p></div><small id=count></small>";
+  } else if (k === "image") return chooseImage("image", x);
+  else if (["desc", "note", "history", "poi"].includes(k))
+    body =
+      "<textarea name=value maxlength=2000 rows=8>" + esc(x[k]) + "</textarea>";
+  else
+    body =
+      "<label>" +
+      (k === "name" ? "Location name" : "Type") +
+      '<input required maxlength=50 name=value value="' +
+      esc(x[k]) +
+      '"></label>' +
+      (!id
+        ? '<label>Type<input required name=kind value="Landmark"></label><small>New locations start hidden. Use the pencils to add details.</small>'
+        : "");
+  modal.innerHTML = `<form><h2>${id ? (picker ? "Link " : "Edit ") + names[k] : "New location"}</h2>${body}<nav style="justify-content:end;margin-top:15px"><button type=button onclick="modal.close()">Cancel</button><button class=gold>${picker ? "Save links" : "Save"}</button></nav></form>`;
+  modal.showModal();
+  if (picker) {
+    const sync = () => {
+      let n = 0;
+      for (const l of document.querySelectorAll(".choices label")) {
+        l.hidden = !l.textContent
+          .toLowerCase()
+          .includes($("#find").value.toLowerCase());
+        if (!l.hidden) n++;
+      }
+      $("#empty").hidden = !!n;
+      $("#count").textContent =
+        document.querySelectorAll(".choices :checked").length + " selected";
+    };
+    $("form").oninput = sync;
+    sync();
+  }
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    let d = new FormData(e.target);
+    modal.close();
+    if (!id)
+      return save({
+        op: "create",
+        name: d.get("value").trim(),
+        type: d.get("kind").trim(),
+        pos: pendingPos,
+      });
+    let value = picker
+      ? d
+          .getAll("choice")
+          .map((i) => (k === "links" ? Number(i) : data.catalog[k][i].id))
+      : d.get("value").trim();
+    set(id, k, value);
+  };
+}
+const symbols = {
+  Village: "M3 11L12 3L21 11M6 10V21H18V10M10 21V14H14V21",
+  Tree: "M12 2L5 11H8L3 18H21L16 11H19ZM12 18V23",
+  Tower: "M5 3V9L7 11L5 21H19L17 11L19 9V3H16V6H13V3H11V6H8V3ZM12 21V16",
+  Ruins: "M2 20H22M5 17V8H9V17M14 17V11H18V17M3 5L13 3L18 7",
+  Peak: "M1 20L10 4L15 13L18 9L23 20ZM7 10L10 12L13 10",
+  Shop: "M3 10L6 4H18L21 10Q18 15 15 10Q12 15 9 10Q6 15 3 10M5 13V21H19V13",
+  Pin: "M12 22Q-3 4 12 2Q27 4 12 22M9 9A3 3 0 1 0 15 9A3 3 0 1 0 9 9",
+};
+let cx = 476,
+  cy = 515,
+  z = 1,
+  scale,
+  ox,
+  oy,
+  side = true,
+  mode = "",
+  draft = [],
+  pendingPos,
+  press,
+  pins = data.pins.concat(data.local.pins),
+  routes = data.routes,
+  showLabels = true;
+const popup = document.createElement("dialog");
+popup.id = "popup";
+document.body.append(popup);
+function openPlace(id) {
+  let x = get(id);
+  if (!x || (!gm() && !x.visible)) return;
+  selected = id;
+  z = Math.max(z, 1.25);
+  [cx, cy] = x.pos;
+  paint();
+  details();
+}
+function details() {
+  let x = get(selected);
+  popup.innerHTML =
+    '<div class=line style="margin:0 4px 8px"><div class=tag>Location profile</div><nav>' +
+    (gm()
+      ? B("Marker icon", "markerEditor()") +
+        B("Delete", "removeLocation()", "danger")
+      : "") +
+    B("✕", "popup.close()", "plain", "Close location") +
+    "</nav></div>" +
+    profile(x);
+  if (!popup.open) popup.showModal();
+}
+function marker(x, pin = false) {
+  let [a, b] = x.pos;
+  return `<button class="marker ${pin ? "pin" : (x.id === party ? "here " : "") + (x.visible ? "" : "secret ")} ${x.custom ? "custom" : ""}" style="left:${a / 10}%;top:${b / 10}%" data-key="${pin ? "p" + pins.indexOf(x) : x.id}" aria-label="${esc(x.name)}" title="${esc(x.name)}">${x.custom ? '<img draggable="false" src="' + esc(x.custom) + '">' : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${symbols[x.symbol] || symbols.Pin}"/></svg>`}<span style="${showLabels || x.id === party ? "" : "display:none"}">${x.id === party ? "◆ " : ""}${esc(x.name)}</span></button>`;
+}
+function markerEditor() {
+  chooseImage("custom", get(selected));
+}
+function chooseImage(field, x = {}) {
+  const preset =
+    field === "custom"
+      ? "<label>Preset<select name=sym>" +
+        Object.keys(symbols)
+          .map(
+            (k) =>
+              "<option " +
+              (k === x.symbol ? "selected" : "") +
+              ">" +
+              k +
+              "</option>",
+          )
+          .join("") +
+        "</select></label>"
+      : "";
+  const current = field === "map" ? data.map : x[field];
+  formBox(
+    field === "map"
+      ? "Atlas map"
+      : field === "image"
+        ? "Location banner"
+        : "Marker icon",
+    preset +
+      '<label>Image source<select name=source><option value="clear">Use ' +
+      (preset ? "preset" : "default") +
+      '</option><option value="token">Selected Roll20 token</option><option value="url" ' +
+      (current ? "selected" : "") +
+      '>HTTPS image URL</option></select></label><label>Image URL<input name=url value="' +
+      esc(current) +
+      '"></label><small>Use a square map. Changing artwork keeps existing marker positions.</small>',
+    (d) =>
+      save({
+        op: "image",
+        field,
+        id: x.id,
+        symbol: d.get("sym"),
+        token: d.get("source") === "token",
+        url: d.get("source") === "url" ? d.get("url").trim() : "",
+      }),
+  );
+}
+function formBox(title, body, save) {
+  modal.innerHTML =
+    "<form><h2>" +
+    title +
+    "</h2>" +
+    body +
+    '<nav style="justify-content:end;margin-top:12px"><button type=button onclick="modal.close()">Cancel</button><button class=gold>Save</button></nav></form>';
+  modal.showModal();
+  modal.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    let d = new FormData(e.target);
+    modal.close();
+    save(d);
+  };
+}
+function deletePin(i) {
+  const p = pins[i];
+  modal.close();
+  if (p.shared) return save({ op: "pin", id: p.id, remove: true });
+  data.local.pins.splice(i - data.pins.length, 1);
+  post("local", data.local);
+  pins = data.pins.concat(data.local.pins);
+  render();
+}
+function readOnly(x) {
+  modal.innerHTML =
+    "<h2>" +
+    esc(x.name) +
+    "</h2><strong>" +
+    esc(x.time) +
+    "</strong><p>" +
+    esc(x.desc || x.text) +
+    "</p>" +
+    B("Close", "modal.close()");
+  modal.showModal();
+}
+function note(pos, i = -1) {
+  let x = pins[i] || {};
+  if (x.shared && !gm() && x.owner !== data.user) return readOnly(x);
+  formBox(
+    "Map pin",
+    '<label>Title<input required maxlength=50 name=title value="' +
+      esc(x.name) +
+      '"></label><label>Notes<textarea maxlength=1000 name=txt rows=4>' +
+      esc(x.text) +
+      "</textarea></label>" +
+      (i < 0
+        ? "<label>Visibility<select name=scope><option>Personal</option><option>Party</option></select></label><small>Personal pins stay in this browser.</small>"
+        : '<button type=button class=danger onclick="deletePin(' +
+          i +
+          ')">Delete pin</button>'),
+    (d) => {
+      let p = { name: d.get("title").trim() || "Pin", text: d.get("txt"), pos };
+      if (x.shared || d.get("scope") === "Party")
+        return save({ ...p, op: "pin", id: x.id });
+      if (i < 0) data.local.pins.push(p);
+      else data.local.pins[i - data.pins.length] = p;
+      post("local", data.local);
+      pins = data.pins.concat(data.local.pins);
+      render();
+    },
+  );
+}
+function changeMode(m) {
+  mode = mode === m ? "" : m;
+  draft = [];
+  render();
+}
+function finishRoute(i = -1) {
+  const x = routes[i] || { path: draft, trail: true };
+  if (!gm()) return readOnly(x);
+  formBox(
+    i < 0 ? "New route" : "Edit route",
+    '<label>Name<input required name=title maxlength=50 value="' +
+      esc(x.name) +
+      '"></label><label>Travel time<input name=time maxlength=80 value="' +
+      esc(x.time) +
+      '"></label><label>Description<textarea name=desc maxlength=800>' +
+      esc(x.desc) +
+      "</textarea></label><label>Line<select name=style><option>Trail</option><option " +
+      (!x.trail ? "selected" : "") +
+      ">Road</option></select></label><label>Visibility<select name=pub><option>GM only</option><option " +
+      (x.visible ? "selected" : "") +
+      ">Party</option></select></label>",
+    (d) =>
+      save({
+        op: "route",
+        id: x.id,
+        data: {
+          path: x.path,
+          name: d.get("title"),
+          desc: d.get("desc"),
+          time: d.get("time"),
+          trail: d.get("style") === "Trail",
+          visible: d.get("pub") === "Party",
+        },
+      }),
+  );
+}
+function deleteRoute(i) {
+  formBox("Delete route?", esc(routes[i].name), () =>
+    save({ op: "route", id: routes[i].id, remove: true }),
+  );
+}
+function extras() {
+  let html = "";
+  pins.forEach((x, i) => {
+    if (gm() && !x.shared) return;
+    html +=
+      "<div class=pinline>" +
+      B(
+        "⚑ " +
+          esc(x.name) +
+          "<small>" +
+          (x.shared ? "Party pin" : "Personal pin") +
+          "</small>",
+        "[cx,cy]=pins[" +
+          i +
+          "].pos;paint();note(pins[" +
+          i +
+          "].pos," +
+          i +
+          ")",
+        "plain",
+      ) +
+      "</div>";
+  });
+  routes.forEach((x, i) => {
+    if (gm() || x.visible)
+      html +=
+        "<div class=pinline>" +
+        B(
+          esc(x.name) + "<small>" + (x.trail ? "Trail" : "Road") + "</small>",
+          "[cx,cy]=routes[" + i + "].path[0];paint();finishRoute(" + i + ")",
+          "plain",
+        ) +
+        (gm()
+          ? B(
+              x.visible ? "Hide" : "Show",
+              "save({op:&quot;route&quot;,id:routes[" +
+                i +
+                "].id,data:{visible:!routes[" +
+                i +
+                "].visible}})",
+              "plain",
+            ) + B("×", "deleteRoute(" + i + ")", "plain danger", "Remove route")
+          : "") +
+        "</div>";
+  });
+  $("#extras").innerHTML = html
+    ? '<div class="pad tag">Pins & routes</div>' + html
+    : "";
+}
+function render() {
+  const tool = (m, n) =>
+    B(n, "changeMode('" + m + "')", mode === m ? "active" : "");
+  app.innerHTML = `<section class=box><div class="line toolbar"><div><div class=tag>${gm() ? "Administrator · Map editor" : "Player dashboard"}</div><h2>Atlas of Parthas</h2></div><nav class=tools>${gm() ? B("Map image", "chooseImage('map')") + tool("place", "＋ Location") + tool("move", "Move markers") + tool("route", "Draw route") : tool("pin", "＋ Add pin")}${party ? B("◆ Party", "[cx,cy]=get(party).pos;z=1.45;paint()") : ""}${B("Labels", "showLabels=!showLabels;render()", showLabels ? "active" : "")}${B("☰ Directory", "side=!side;render()", side ? "active" : "")}</nav></div><small id=mapWarning></small><div id=hint></div><div class="mapgrid ${side ? "" : "full"}"><div id=map><canvas id=terrain style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas><div id=world></div><div class=zoom>${B("＋", "zoom(1.3)", "", "Zoom in") + B("−", "zoom(1/1.3)", "", "Zoom out") + B("1:1","nativeSize()","","Native image resolution") + B("⤢", "cx=cy=500;z=Math.min(map.clientWidth,map.clientHeight)/Math.max(map.clientWidth,map.clientHeight);paint()", "", "Fit map")}</div></div><aside><div style="padding:12px 10px 0"><div class=tag>Locations</div><input type=search aria-label="Search locations" placeholder="Search locations…" value="${esc(query)}" oninput="query=this.value;roster()"><select aria-label="Filter locations" onchange="filter=this.value;roster()">${["All", gm() ? "Hidden" : "Favorites"].map((o) => "<option " + (filter === o ? "selected" : "") + ' value="' + o + '">' + (o === "All" ? "All locations" : o) + "</option>").join("")}</select></div><div id=list></div><div id=extras></div></aside></div></section>`;
+  roster();
+  extras();
+  bindMap();
+  paint();
+  if (popup.open) details();
+}
+function layout() {
+  let w = map.clientWidth,
+    h = map.clientHeight;
+  if(!w||!h)return
+  if(![cx,cy,z].every(Number.isFinite)||z<=0){cx=cy=500;z=1}
+  scale = (Math.max(w, h) * z) / 1000;
+  const limit = (v, len) => {
+    let m = Math.min(500, len / 2 / scale);
+    return Math.max(m, Math.min(1000 - m, v));
+  };
+  cx = limit(cx, w);
+  cy = limit(cy, h);
+  ox = w / 2 - cx * scale;
+  oy = h / 2 - cy * scale;
+  Object.assign(world.style, {
+    width: scale * 1000 + "px",
+    height: scale * 1000 + "px",
+    left: ox + "px",
+    top: oy + "px",
+  });
+  cancelAnimationFrame(frameRequest)
+  frameRequest=requestAnimationFrame(drawMap)
+  clearTimeout(cameraTimer)
+  cameraTimer=setTimeout(()=>post("camera",{cx,cy,z,side,showLabels}),65)
+}
+function paint() {
+  if (!view) return;
+  layout();
+  map.classList.toggle("placing", !!mode);
+  $("#hint").innerHTML =
+    {
+      place: "Click the map to place a hidden location.",
+      move: "Drag a location to reposition it.",
+      pin: "Click the map to add a personal or party pin.",
+      route:
+        "Click to add waypoints. " +
+        (draft.length ? B("Undo", "draft.pop();paint()", "plain") : "") +
+        (draft.length > 1 ? B("Finish route", "finishRoute()", "active") : ""),
+    }[mode] ||
+    "Drag to pan · Scroll to zoom · Select a marker to open its profile";
+  if (mode) $("#hint").innerHTML += B("Cancel", "changeMode('')", "plain");
+  let lines = routes
+    .filter((x) => gm() || x.visible)
+    .concat(draft.length ? [{ path: draft, visible: true, trail: true }] : []);
+  world.innerHTML =
+    '<svg viewBox="0 0 1000 1000">' +
+    lines
+      .map(
+        (x) =>
+          `<polyline points="${x.path.join(" ")}" fill="none" stroke="#21342f" stroke-width="6"/><polyline points="${x.path.join(" ")}" stroke="${x.visible ? "#ffdd87" : "#ed9983"}" stroke-width="3" stroke-dasharray="${x.trail ? "6 4" : "none"}" fill="none"/>`,
+      )
+      .join("") +
+    draft
+      .map(
+        ([a, b]) =>
+          `<circle cx="${a}" cy="${b}" r="5" fill="#ffda81" stroke="#122f27"/>`,
+      )
+      .join("") +
+    "</svg>" +
+    (gm() ? entries : shown()).map((x) => marker(x)).join("") +
+    pins
+      .filter((x) => !gm() || x.shared)
+      .map((x) => marker(x, true))
+      .join("");
+}
+function zoom(f, x = 0, y = 0) {
+  if(!map.clientWidth||!map.clientHeight||!scale)return;let old = scale;
+  z = Math.max(
+    Math.min(map.clientWidth, map.clientHeight) /
+      Math.max(map.clientWidth, map.clientHeight),
+    Math.min(5, z * f),
+  );
+  layout();
+  cx += x * (1 / old - 1 / scale);
+  cy += y * (1 / old - 1 / scale);
+  layout();
+}
+function bindMap() {
+  const coords = (e) => {
+    let r = map.getBoundingClientRect();
+    return [
+      (e.clientX - r.left - ox) / scale,
+      (e.clientY - r.top - oy) / scale,
+    ];
+  };
+  map.onwheel = (e) => {
+    e.preventDefault();
+    let r = map.getBoundingClientRect();
+    zoom(
+      Math.exp(-e.deltaY * 0.0014),
+      e.clientX - r.left - r.width / 2,
+      e.clientY - r.top - r.height / 2,
+    );
+  };
+  map.onpointerdown = (e) => {
+    if (e.target.closest(".zoom") || !e.isPrimary) return;
+    press = {
+      x: e.clientX,
+      y: e.clientY,
+      cx,
+      cy,
+      key: e.target.closest(".marker")?.dataset.key,
+    };
+    map.setPointerCapture(e.pointerId);
+  };
+  map.onpointermove = (e) => {
+    if (!press || !e.isPrimary) return;
+    let dx = e.clientX - press.x,
+      dy = e.clientY - press.y;
+    if (Math.hypot(dx, dy) < 4 && !press.moved) return;
+    press.moved = true;
+    if (mode === "move" && get(+press.key)) {
+      get(+press.key).pos = coords(e).map((n) =>
+        Math.min(1000, Math.max(0, n)),
+      );
+      paint();
+    } else {
+      cx = press.cx - dx / scale;
+      cy = press.cy - dy / scale;
+      layout();
+    }
+  };
+  map.onpointercancel = () => (press = null);
+  map.onpointerup = (e) => {
+    if (!press || !e.isPrimary) return;
+    let { key, moved } = press;
+    press = null;
+    if (moved) {
+      if (mode === "move" && get(+key)) set(+key, "pos", get(+key).pos);
+      return;
+    }
+    let pos = coords(e);
+    if (mode === "route" && get(+key)) pos = get(+key).pos;
+    if (mode === "route" && draft.length >= 100) {
+      $("#hint").prepend("Point limit reached. ");
+      return;
+    }
+    if (mode === "route" && pos.every((n) => n >= 0 && n <= 1000)) {
+      draft.push(pos.map((n) => Math.round(n * 100) / 100));
+      paint();
+      return;
+    }
+    if (key) {
+      activate(key);
+      return;
+    }
+    if (pos.some((n) => n < 0 || n > 1000)) return;
+    if (mode === "place") {
+      pendingPos = pos;
+      mode = "";
+      paint();
+      edit();
+    } else if (mode === "pin") {
+      mode = "";
+      paint();
+      note(pos);
+    }
+  };
+  function activate(k) {
+    if (k.startsWith("p")) {
+      let i = +k.slice(1);
+      note(pins[i].pos, i);
+    } else openPlace(+k);
+  }
+  world.onclick = (e) => {
+    let k = e.target.closest(".marker")?.dataset.key;
+    if (k && e.detail === 0) activate(k);
+  };
+}
+window.addEventListener("message", (e) => {
+  if (e.source === parent && e.data?.error) {
+    modal.innerHTML =
+      "<p>" + esc(e.data.error) + "</p>" + B("Close", "modal.close()");
+    if (!modal.open) modal.showModal();
+  }
+});
+let latest
+function applyUpdate(){
+ if(!latest||press||modal.open)return
+ const next=latest;latest=null
+ const changed=data.map!==next.map
+ data=next;entries=data.entries;party=data.party;routes=data.routes;pins=data.pins.concat(data.local.pins)
+ prep();linkEntries()
+ if(popup.open&&!get(selected))popup.close()
+ if(changed)loadMap(data.map)
+ if(!party!==!document.querySelector('.tools button[onclick*="get(party)"]'))render()
+ else {roster();extras();paint();if(popup.open)details()}
+ if(next.created)openPlace(data.serial)
+ else if(next.focus)openPlace(next.focus)
+}
+window.addEventListener('message',e=>{
+ if(e.source!==parent||!e.data?.atlasUpdate)return
+ latest=e.data.atlasUpdate;applyUpdate()
+})
+modal.addEventListener('close',applyUpdate)
+for(const name of ['pointerup','pointercancel'])window.addEventListener(name,()=>queueMicrotask(applyUpdate))
+window.onresize = layout;
+window.addEventListener('pageshow',layout)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)layout()})
+if (data.camera) ({ cx, cy, z, side, showLabels } = data.camera);
+render();
+if (get(selected)) openPlace(selected);
+loadMap(data.map);post("ready",true);
+</script></html>
