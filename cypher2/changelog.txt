@@ -10,6 +10,8 @@ Cypher System 2 Character Sheet - Changelog
   others of its kind.
 - Dropping a creature on an open sheet still adds nothing, and the message now
   tells you to drag it onto the map instead.
+- An ability, skill, cypher or artifact dragged from the compendium onto a
+  sheet now appears sooner. Before, it often took about seven seconds.
 - Worn armor now hinders Speed rolls in every game, not only in games that use
   the Stress rule. Tick the new Worn armor checkbox on the Gear tab, and the
   roll dialog makes a Speed task one step harder. You can untick it there for a

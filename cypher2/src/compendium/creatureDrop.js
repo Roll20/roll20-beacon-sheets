@@ -52,12 +52,10 @@ const confirmed = async (send) => {
   return ok
 }
 
-// Roll20 answers the root form in a fraction of a second. The category form often takes seven
-// seconds, and a GM who closes the sheet before the token is set is left with a blank one.
 const lookUp = async (dispatch, target) => {
   for (let attempt = 1; ; attempt += 1) {
     const limit = startLimit(ATTEMPT_MS)
-    const fetched = await fetchPage(dispatch, target, { expired: limit.expired, form: 'root', log: devLog })
+    const fetched = await fetchPage(dispatch, target, { expired: limit.expired, log: devLog })
     limit.cancel()
     if (fetched.ok || attempt === ATTEMPTS || !RETRY_REASONS.includes(fetched.reason)) return fetched
   }
