@@ -1,10 +1,9 @@
 // Fetches the dropped page (spec ⑥ §2, §5). SDK 0.1.17 drops carry only a page name,
 // a category name and a book id, never attributes, so every drop costs one request.
 
-// Which query to send (§2.1). 'category' is what atr, dnd-ogl and invincible send.
-// 'root' is the form to switch to if Roll20 says the Cypher compendium needs it.
-// Walkthrough item 9 decides. Both forms are tested.
-export const QUERY_FORM = 'category'
+// Which query to send (§2.1). Roll20 answers 'root' in a fraction of a second. 'category',
+// which the reference sheets send, often takes seven seconds, close to the ten a drop gets.
+export const QUERY_FORM = 'root'
 
 const PAGE_FIELDS = 'id name properties book { name itemId } category { name }'
 

@@ -40,6 +40,12 @@ const currencyContents = (row) => ({ title: row.name, fields: [row.amount] })
       <span class="microlabel">Armor</span>
       <input class="field" type="text" placeholder="e.g. Ballistic vest, +2 vs. physical" v-model="sheet.armorModifiers" />
     </label>
+    <!-- The same stored flag the Stress column's toggle writes, so both surfaces
+         set one value. It hinders Speed rolls on every edition. -->
+    <label class="gear-segment__worn">
+      <input class="gear-segment__worn-box" type="checkbox" :checked="sheet.wearingArmor" @change="sheet.wearingArmor = $event.target.checked === true" />
+      <span>Worn armor</span>
+    </label>
 
     <ItemList :contents="equipmentContents" store-key="equipment" title="Equipment" add-label="Add equipment">
       <!-- DEVIATION D1: name · level · quantity, not §4.2's "name · source" — equipment

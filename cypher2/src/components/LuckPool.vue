@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useSheetStore } from '@/stores/sheetStore.js'
 import { clampInt, syncClamped } from '@/utility/clamp.js'
+import { luckDisplayName } from '@/utility/luckName.js'
 
 // ddd-xrug phase 2, spec §3. The fourth Pool the Lucky descriptor grants, in the play
 // strip immediately after PoolsRow. App.vue owns the gate — `v-if="sheet.luck !== null"`
@@ -34,21 +35,8 @@ const set = (field, value) => (sheet.luck[field] = clampInt(value))
 const EDGE_NOTE =
   'Carried from the character file and shown as stored. The book gives Luck no Edge, and this value enters no calculation on this sheet.'
 
-// A BLANK name is not a rename, it is a gap (ddd-rcp0). The contract sets no minimum
-// length, so a hand-edited or third-party document imports an empty name cleanly and this
-// heading printed nothing at all. The word below is the same stand-in the chat card's
-// builders already default to, so the panel and the card cannot disagree about what an
-// unnamed Pool is called. The owner ruled on exactly these two surfaces: the sheet shows a
-// name the document does not contain, and the document is left as the author wrote it.
-//
-// Trimmed to DECIDE, never to display: whitespace alone reaches a player as the same blank
-// gap, while a name with real characters around its padding is the author's own and prints
-// as stored. `?? ''` rather than a bare `.trim()` so a name the contract would reject
-// cannot throw inside the render.
-const LUCK_FALLBACK = 'Luck'
-const luckName = computed(() =>
-  (sheet.luck.name ?? '').trim() === '' ? LUCK_FALLBACK : sheet.luck.name
-)
+// A blank name shows the stand-in, and the document keeps what the author wrote.
+const luckName = computed(() => luckDisplayName(sheet.luck.name))
 </script>
 
 <!-- The panel reuses PoolCard's head, name and fields classes wholesale, the way the

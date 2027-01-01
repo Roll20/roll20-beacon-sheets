@@ -1275,6 +1275,10 @@
 /* The panel-level armor box (ddd-2g8). Full row, not a grid track of its own —
    auto-fit would otherwise hand a lone text field a 22rem column beside Equipment. */
 .gear-segment__armor { grid-column: 1 / -1; display: grid; gap: 0.1rem; }
+/* The worn-armor flag, a full row under the armor box. The checkbox meets the
+   24px target floor; 1.5rem is 24px because rem is root-relative. */
+.gear-segment__worn { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+.gear-segment__worn-box { width: 1.5rem; height: 1.5rem; margin: 0; }
 /* The relocated cypherLimit editor (ddd-2g8), below the Cyphers list per the
    owner's walkthrough call. */
 .cyphers-segment__limit { display: grid; gap: 0.1rem; max-width: 5rem; margin-top: 0.5rem; }

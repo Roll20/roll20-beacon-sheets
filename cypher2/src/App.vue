@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import SheetHeader from '@/components/SheetHeader.vue'
 import PoolsRow from '@/components/PoolsRow.vue'
 import LuckPool from '@/components/LuckPool.vue'
@@ -29,6 +29,8 @@ import { useSheetStore } from '@/stores/sheetStore.js'
 import { useMetaStore } from '@/stores/metaStore.js'
 import { useNpcStore } from '@/stores/npcStore.js'
 import { useAppStore } from '@/stores/index.js'
+import { startCreatureDrop } from '@/compendium/creatureDrop.js'
+import { initValues, dispatchRef } from '@/relay/relay.js'
 
 // The relay's Pinia plugin only binds the store whose id is 'app'
 // (relay.js: primaryStore) — without this call the relay never hydrates,
@@ -90,7 +92,14 @@ watch(showNotice, (on) => {
 // Only a viewer who can save gets it: for anyone else the seen flag never persists and
 // the dialog would reopen on every load. Writing settingsSeen changes the dehydrated
 // document, so the relay persists a ui branch and hasStoredUi is true from then on.
-if (!sheet.hasStoredUi && (meta.permissions.isOwner || meta.permissions.isGM) && !showNotice.value) {
+// Not on a creature drop: the dialog would cover the creature, and the flag would save a
+// blank character while the creature loads.
+if (
+  !initValues.compendiumDrop &&
+  !sheet.hasStoredUi &&
+  (meta.permissions.isOwner || meta.permissions.isGM) &&
+  !showNotice.value
+) {
   settingsOpen.value = true
   sheet.ui.settingsSeen = true
 }
@@ -110,6 +119,11 @@ watch(() => npc.isNpc, (on) => {
   sheet.rollerSkillId = null
   sheet.rollerAttackId = null // ddd-keb3: the attack entry is a third way in, and closes the same way
   sheet.rollerInitiative = false // ddd-gouw: a fourth, and it is in the open predicate too
+})
+
+// Fills a creature dragged onto the map. Does nothing when the sheet opened any other way.
+onMounted(() => {
+  startCreatureDrop(dispatchRef.value)
 })
 </script>
 

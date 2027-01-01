@@ -6,6 +6,7 @@ import { attackDamage, easedSteps, effortCost, maxAffordableEffort, rawEffortCos
 import { attackLabel, costAttribution, damageLine, easesLine, noSpendLine, rawCostTerms } from '@/rollTemplates/guidedCard.js'
 import { POOL_NAMES, poolLabel } from '@/components/pools.js'
 import { clampInt } from '@/utility/clamp.js'
+import { luckDisplayName } from '@/utility/luckName.js'
 
 const sheet = useSheetStore()
 
@@ -190,6 +191,9 @@ const difficulty = computed(() => (difficultyRaw.value === '' ? null : Math.min(
 // (sheetStore.js:405). The two must agree: a stricter gate here would show controls the
 // store refuses, a looser one would hide controls it honours.
 const stressRule = computed(() => !!sheet.rules.stress)
+// The Luck Pool's name in this dialog: the stand-in for a blank one, as the panel and the
+// card use. Null-safe because a hydrate can clear the Pool while this is open.
+const luckName = computed(() => luckDisplayName(sheet.luck?.name))
 // `stress` is nullable independently of the rule, and `points` is a stored value hydrate
 // never validates — Number.isInteger mirrors the store's burn guard exactly
 // (sheetStore.js:443), so the checkbox renders exactly when the burn can be honoured.
@@ -197,11 +201,12 @@ const canBurn = computed(() =>
   stressRule.value && Number.isInteger(sheet.stress?.points) && sheet.stress.points >= STRESS_BURN_COST
 )
 const resolvedBurn = computed(() => burnStress.value === true && canBurn.value)
-// Worn armor hinders Speed-based tasks (Magnus, page 100), and the roller's own `stat` is
-// exactly what the book means by one. Three clauses, each proven to suppress on its own —
-// a predicate with an omitted clause passes every test that varies two things at once.
+// Worn armor hinders Speed-based tasks, and the roller's own `stat` is exactly what the
+// book means by one. Every edition, not only under the Stress rule. Two
+// clauses, each proven to suppress on its own — a predicate with an omitted clause passes
+// every test that varies two things at once.
 const canArmor = computed(() =>
-  stressRule.value && sheet.wearingArmor === true && stat.value === 'speed'
+  sheet.wearingArmor === true && stat.value === 'speed'
 )
 const resolvedArmor = computed(() => armorHindered.value === true && canArmor.value)
 // The live POST-BURN level, the store's own expression (sheetStore.js:457). stressLevels,
@@ -481,7 +486,7 @@ const costSummary = computed(() => {
     luckCharged: luckShare.value,
     // Never the literal: a renamed Pool must not be called Luck here while the card calls
     // it Fortune. Null-safe because this computed outlives a hydrate that clears the Pool.
-    luckLabel: sheet.luck?.name ?? 'Luck'
+    luckLabel: luckName.value
   })
 })
 
@@ -668,11 +673,11 @@ const doRoll = async () => {
            why the + is dead. The stepper, its clamp and the error-clearing watcher are the
            only readers of the raw ref; everything mechanical reads resolvedLuckSpend. -->
       <div v-if="luckAvailable > 0" class="roller__field roller__luck">
-        <span class="roller__label">{{ sheet.luck.name }} toward this roll (max {{ luckAvailable }})</span>
+        <span class="roller__label">{{ luckName }} toward this roll (max {{ luckAvailable }})</span>
         <div class="roller__stepper">
-          <button type="button" class="roller__step-down" :aria-label="`Decrease ${sheet.luck.name} toward this roll`" :disabled="busy || luckSpend <= 0" @click="luckSpend--">−</button>
+          <button type="button" class="roller__step-down" :aria-label="`Decrease ${luckName} toward this roll`" :disabled="busy || luckSpend <= 0" @click="luckSpend--">−</button>
           <strong>{{ luckSpend }}</strong>
-          <button type="button" class="roller__step-up" :aria-label="`Increase ${sheet.luck.name} toward this roll`" :disabled="busy || luckSpend >= luckAvailable" @click="luckSpend++">+</button>
+          <button type="button" class="roller__step-up" :aria-label="`Increase ${luckName} toward this roll`" :disabled="busy || luckSpend >= luckAvailable" @click="luckSpend++">+</button>
         </div>
       </div>
 
@@ -729,11 +734,11 @@ const doRoll = async () => {
       </div>
 
       <!-- The hindrances the character's own state imposes (ddd-xrug, spec §6.3; ddd-bwb8):
-           below the steppers, above the summary they change. Wounds show on any character
-           they hinder; the rest are Magnus and gated on the Stress rule, each checkbox with
-           its own further conditions. Every value reaches the preview and the roll through
-           a resolved computed, never its ref. -->
-      <div v-if="stressRule || sheet.woundHindranceMax > 0" class="roller__hindrances">
+           below the steppers, above the summary they change. Wounds and worn armor show
+           on any character they hinder; Stress and the burn are Magnus and gated
+           on the Stress rule. Every value reaches the preview and the roll through a
+           resolved computed, never its ref. -->
+      <div v-if="stressRule || sheet.woundHindranceMax > 0 || canArmor" class="roller__hindrances">
         <span v-if="stressRule" class="roller__label">Hindrances</span>
         <div v-if="sheet.woundHindranceMax > 0" class="roller__field roller__wounds">
           <span class="roller__label">Wound hindrance (max {{ sheet.woundHindranceMax }})</span>
@@ -798,7 +803,7 @@ const doRoll = async () => {
              than on having points in it: "Luck after: 0/3" is exactly what tells a player
              why there is no stepper above. Classed so a test can read this figure alone,
              and named from the document like the panel's own heading. -->
-        <div v-if="stat && sheet.luck" class="roller__luck-after">{{ sheet.luck.name }} after: {{ luckAfter }}/{{ sheet.luck.max }}</div>
+        <div v-if="stat && sheet.luck" class="roller__luck-after">{{ luckName }} after: {{ luckAfter }}/{{ sheet.luck.max }}</div>
         <div v-if="auto">{{ attackMode ? 'Eased to level 0 — automatic hit' : 'Eased to difficulty 0 — automatic success' }}</div>
       </div>
 

@@ -1,7 +1,6 @@
 import { formatError, formatPath, supportedVersionsPhrase } from './validation.js'
 
-// Plain-language lines for character schema errors (ddd-ag26, plan
-// docs/superpowers/plans/2026-09-16-ddd-ag26-import-export-plan.md §2.2-2.3).
+// Plain-language lines for character schema errors (ddd-ag26).
 // Pure: no Vue, no Pinia, no DOM. The creature panel does not use this module.
 
 // Visible list titles (ItemList titles in the segment components).

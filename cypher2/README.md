@@ -43,6 +43,8 @@ published by **Monte Cook Games**. Built with Vue 3, Pinia, and the Beacon SDK.
 - Genre skins configurable from the sheet's settings
 - Drag a page from the Cypher compendium onto the sheet to add an ability,
   skill, cypher, artifact or piece of equipment as a new row
+- A GM can drag a creature onto the map to get a token linked to a filled-in NPC
+  sheet. This needs a Cypher compendium that includes creature data for this sheet
 
 ## Development
 

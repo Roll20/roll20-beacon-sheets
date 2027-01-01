@@ -123,7 +123,7 @@
     "armor": {
       "type": "integer",
       "minimum": 0,
-      "description": "RETAINED, but see §3.22 — we believe this field is inherited from the Foundry `cyphersystem` system (1e-shaped) rather than from the 2e book, and we will send 0 for essentially every character. Evidence: the official 2e form-fillable sheet has no numeric Armor field (only a free-text Armor_and_Modifiers box plus armor-proficiency checkboxes), our builder hardcodes 0, and no PC-facing ability in the Character Rulebook grants a numeric Armor bonus. Left in place rather than removed so any 1e-shaped consumer keeps working; `armorModifiers` below is where the real information lives. Armor survives to v3 unchanged per docs/superpowers/specs/2026-09-30-cypher-system-genres-design.md, and `armorModifiers` remains where the real information lives."
+      "description": "RETAINED, but see §3.22 — we believe this field is inherited from the Foundry `cyphersystem` system (1e-shaped) rather than from the 2e book, and we will send 0 for essentially every character. Evidence: the official 2e form-fillable sheet has no numeric Armor field (only a free-text Armor_and_Modifiers box plus armor-proficiency checkboxes), our builder hardcodes 0, and no PC-facing ability in the Character Rulebook grants a numeric Armor bonus. Left in place rather than removed so any 1e-shaped consumer keeps working; `armorModifiers` below is where the real information lives. Armor survives to v3 unchanged, and `armorModifiers` remains where the real information lives."
     },
     "armorModifiers": {
       "type": "string",

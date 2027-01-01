@@ -626,9 +626,9 @@ const sheetStore = () => {
     // guards the direct caller the comment above promises to guard (2026-10-29 review).
     const situational = Math.min(Math.max(Math.floor(situationalHindrance) || 0, 0), SITUATIONAL_HINDRANCE_MAX)
     const woundsHinder = Math.min(clampInt(woundHindrance), woundHindranceMax.value)
-    // Worn armor hinders Speed-based tasks (Magnus). Gated on the rule too: the toggle
-    // lives in the Stress column and the book rule comes with it.
-    const armor = armorHindered === true && stressRule && wearingArmor.value === true && stat === 'speed'
+    // Worn armor hinders Speed-based tasks on every edition, not only under the Stress
+    // rule. The Gear tab and the Stress column both write wearingArmor.
+    const armor = armorHindered === true && wearingArmor.value === true && stat === 'speed'
     const eased = easedSteps({
       skillRating: attack ? attack.skillRating : (skill?.rating ?? null),
       weaponClass: attack?.weaponClass ?? null,
