@@ -1,0 +1,19 @@
+{
+  "name": "custom-5e-beacon-sheet",
+  "version": "8.0.0",
+  "description": "Custom 5e Beacon Sheet",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node verify.cjs"
+  },
+  "keywords": [],
+  "author": "SuspiciousSheet",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "dependencies": {
+    "@roll20-official/beacon-sdk": "^0.3.0",
+    "esbuild": "^0.28.2",
+    "buffer": "6.0.3"
+  },
+  "private": true
+}
